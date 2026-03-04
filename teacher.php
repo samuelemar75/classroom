@@ -248,6 +248,25 @@ body{font-family:'Outfit',sans-serif;background:var(--bg);color:var(--text);min-
 /* import classe select */
 .import-classe-row{margin-top:.8rem;display:flex;align-items:center;gap:.8rem}
 .import-classe-row label{font-family:'JetBrains Mono',monospace;font-size:.68rem;color:var(--muted);text-transform:uppercase;letter-spacing:.1em}
+
+/* ── DEBUG PANEL ── */
+#debugOutput{display:none;margin-top:1rem;background:var(--code,#0a0b10);border:1px solid var(--border);border-radius:8px;overflow:hidden}
+#debugOutput .debug-head{padding:.5rem 1rem;border-bottom:1px solid var(--border);font-family:'JetBrains Mono',monospace;font-size:.65rem;color:var(--muted);text-transform:uppercase;letter-spacing:.1em;display:flex;justify-content:space-between;align-items:center}
+#debugOutput .debug-head button{background:transparent;border:none;color:var(--muted);cursor:pointer;font-size:.8rem}
+#debugOutput .debug-head button:hover{color:var(--text)}
+.debug-grid{padding:1rem;display:grid;grid-template-columns:1fr 1fr;gap:.4rem}
+@media(max-width:700px){.debug-grid{grid-template-columns:1fr}}
+.debug-row{display:flex;flex-direction:column;padding:.45rem .6rem;background:rgba(255,255,255,.025);border-radius:5px;border:1px solid var(--border)}
+.debug-row.ok {border-color:rgba(57,232,90,.25);background:rgba(57,232,90,.04)}
+.debug-row.err{border-color:rgba(255,59,92,.3);background:rgba(255,59,92,.06)}
+.debug-row.warn{border-color:rgba(245,200,66,.25);background:rgba(245,200,66,.04)}
+.debug-key{font-family:'JetBrains Mono',monospace;font-size:.62rem;color:var(--muted);margin-bottom:.18rem}
+.debug-val{font-family:'JetBrains Mono',monospace;font-size:.76rem;font-weight:700;word-break:break-all}
+.debug-val.ok  {color:var(--green)}
+.debug-val.err {color:var(--red)}
+.debug-val.warn{color:var(--gold)}
+.debug-full{grid-column:1/-1;padding:.45rem .6rem;background:rgba(255,255,255,.025);border-radius:5px;border:1px solid var(--border)}
+.debug-full pre{font-family:'JetBrains Mono',monospace;font-size:.72rem;line-height:1.7;white-space:pre-wrap;word-break:break-all;color:var(--text)}
 </style>
 </head>
 <body>
@@ -551,6 +570,24 @@ body{font-family:'Outfit',sans-serif;background:var(--bg);color:var(--text);min-
         <div style="display:flex;flex-direction:column;gap:.6rem">
           <button class="btn btn-danger" onclick="resetExState()">↺ Reset stati esercizi</button>
           <button class="btn btn-danger" onclick="resetAll()">⚠ Reset totale (squadre + punteggi + stati)</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- DIAGNOSTICA -->
+    <div class="card" style="grid-column:1/-1">
+      <div class="card-head"><span>🔍</span><h3>DIAGNOSTICA SERVER</h3><span class="sub">utile in caso di problemi</span></div>
+      <div class="card-body">
+        <p style="font-size:.82rem;color:var(--muted);margin-bottom:.8rem">
+          Controlla permessi, percorsi e file JSON sul server. Da usare se gli esercizi non si caricano o non si salvano.
+        </p>
+        <button class="btn btn-cyan" onclick="runDiagnostic()">🔍 Esegui diagnostica</button>
+        <div id="debugOutput">
+          <div class="debug-head">
+            <span>OUTPUT DIAGNOSTICA</span>
+            <button onclick="document.getElementById('debugOutput').style.display='none'">✕</button>
+          </div>
+          <div id="debugGrid" class="debug-grid"></div>
         </div>
       </div>
     </div>
@@ -1140,6 +1177,107 @@ function showImportResult(msg, ok) {
 }
 
 // Init drop zone quando il DOM è pronto (chiamato dopo il login)
+
+// ══════════════════════════════════════════════════════════════════════════
+//  DIAGNOSTICA
+// ══════════════════════════════════════════════════════════════════════════
+async function runDiagnostic() {
+  const out  = document.getElementById('debugOutput');
+  const grid = document.getElementById('debugGrid');
+  out.style.display = 'block';
+  grid.innerHTML = '<div class="debug-full"><pre>⏳ Caricamento...</pre></div>';
+
+  let info;
+  try {
+    info = await post('debug');
+  } catch(e) {
+    grid.innerHTML = `<div class="debug-full debug-row err"><div class="debug-key">Errore di rete</div><div class="debug-val err">${e.message}</div></div>`;
+    return;
+  }
+
+  grid.innerHTML = '';
+
+  // Helper per aggiungere righe
+  function row(key, val, status='') {
+    const d = document.createElement('div');
+    d.className = 'debug-row' + (status?' '+status:'');
+    d.innerHTML = `<span class="debug-key">${key}</span><span class="debug-val ${status}">${val}</span>`;
+    grid.appendChild(d);
+  }
+  function fullRow(key, content) {
+    const d = document.createElement('div');
+    d.className = 'debug-full';
+    d.innerHTML = `<div class="debug-key" style="margin-bottom:.3rem">${key}</div><pre>${content}</pre>`;
+    grid.appendChild(d);
+  }
+
+  // Info base
+  row('PHP Version',       info.php_version,     info.php_version ? 'ok' : 'err');
+  row('Server',            info.server_software  || '—');
+  row('__DIR__',           info.__DIR__           || '—');
+  row('exercises/ dir',    info.EXERCISES_DIR     || '—');
+
+  // Permessi exercises/
+  const edOk = info.exercises_dir_exists && info.exercises_dir_writable;
+  row('exercises/ esiste',   info.exercises_dir_exists   ? '✓ sì' : '✗ no', info.exercises_dir_exists   ? 'ok' : 'err');
+  row('exercises/ leggibile',info.exercises_dir_readable ? '✓ sì' : '✗ no', info.exercises_dir_readable ? 'ok' : 'err');
+  row('exercises/ scrivibile',info.exercises_dir_writable? '✓ sì' : '✗ no', info.exercises_dir_writable ? 'ok' : 'err');
+
+  // Test scrittura
+  const wok = info.write_test === 'OK';
+  row('Test scrittura file', info.write_test, wok ? 'ok' : 'err');
+
+  // state.json
+  row('state.json esiste',    info.state_file_exists   ? '✓ sì' : '✗ no (verrà creato)', info.state_file_exists ? 'ok' : 'warn');
+  row('Cartella root scrivibile', info.state_dir_writable ? '✓ sì' : '✗ no', info.state_dir_writable ? 'ok' : 'err');
+
+  // Sottocartelle classi
+  ['classe3','classe4','classe5'].forEach(c => {
+    const d = info['dir_' + c];
+    if (!d) return;
+    const ok = d.exists && d.writable;
+    const files = d.files && d.files.length ? d.files.map(f => f.split('/').pop()).join(', ') : '(nessun file)';
+    row(c + '/ esiste',    d.exists   ? '✓' : '✗ mancante', d.exists   ? 'ok' : 'err');
+    row(c + '/ scrivibile',d.writable ? '✓' : '✗ no chmod', d.writable ? 'ok' : 'err');
+    row(c + '/ file JSON', files, d.files && d.files.length ? 'ok' : 'warn');
+  });
+
+  // Esercizi caricati
+  row('Esercizi caricati', info.exercises_loaded, info.exercises_loaded > 0 ? 'ok' : 'warn');
+
+  // Errori JSON
+  const hasJsonErrors = info.json_errors && info.json_errors !== 'none' && info.json_errors.length > 0;
+  if (hasJsonErrors) {
+    fullRow('❌ Errori JSON', Array.isArray(info.json_errors) ? info.json_errors.join('\n') : info.json_errors);
+  } else {
+    row('Errori JSON', '✓ nessuno', 'ok');
+  }
+
+  // Lista esercizi
+  if (info.exercises_list && info.exercises_list.length) {
+    const listText = info.exercises_list.map(e => `[${e.classe}] ${e.id} — ${e.title}  (${e.source_file})`).join('\n');
+    fullRow('📚 Esercizi trovati', listText);
+  }
+
+  // Suggerimenti automatici
+  const tips = [];
+  if (!info.exercises_dir_writable) tips.push('⚠ Esegui: chmod -R 775 exercises/ (o 777 se necessario)');
+  if (!info.state_dir_writable)     tips.push('⚠ PHP non può scrivere in questa cartella — controlla i permessi della root del progetto');
+  if (!info.exercises_dir_exists)   tips.push('⚠ La cartella exercises/ non esiste sul server — creala e ricrea le sottocartelle classe3/ classe4/ classe5/');
+  ['classe3','classe4','classe5'].forEach(c => {
+    if (info['dir_' + c] && !info['dir_' + c].exists) tips.push(`⚠ Manca la cartella exercises/${c}/ — creala manualmente`);
+  });
+  if (!wok) tips.push('⚠ PHP non riesce a scrivere file — controlla owner/group (chown www-data:www-data exercises/)');
+
+  if (tips.length) {
+    fullRow('💡 Suggerimenti', tips.join('\n'));
+  } else if (info.exercises_loaded === 0) {
+    fullRow('💡 Tutto ok ma nessun esercizio', 'Le cartelle esistono e sono scrivibili.\nCarica un file JSON dal tab Impostazioni → Importa esercizi.');
+  } else {
+    fullRow('✅ Tutto ok', `Server configurato correttamente.\n${info.exercises_loaded} esercizi caricati.`);
+  }
+}
+
 // ── Keyboard shortcuts ──
 document.addEventListener('keydown', e => {
   if (e.key==='Escape') { closeTeamEdit(); closeEditor(); }

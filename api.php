@@ -461,6 +461,77 @@ switch ($action) {
         echo json_encode(['ok' => true]);
         break;
 
+
+    // ── Diagnostica (solo teacher) ────────────────────────────────────────
+    case 'debug':
+        requireAuth();
+        $info = [];
+
+        // PHP info
+        $info['php_version']   = PHP_VERSION;
+        $info['server_software'] = $_SERVER['SERVER_SOFTWARE'] ?? 'unknown';
+
+        // Percorsi
+        $info['__DIR__']          = __DIR__;
+        $info['EXERCISES_DIR']    = EXERCISES_DIR;
+        $info['STATE_FILE']       = STATE_FILE;
+
+        // Esistenza e permessi cartelle
+        $info['exercises_dir_exists']   = is_dir(EXERCISES_DIR);
+        $info['exercises_dir_readable'] = is_readable(EXERCISES_DIR);
+        $info['exercises_dir_writable'] = is_writable(EXERCISES_DIR);
+
+        foreach (CLASSI as $classe) {
+            $dir = EXERCISES_DIR . '/' . $classe;
+            $info['dir_' . $classe] = [
+                'path'     => $dir,
+                'exists'   => is_dir($dir),
+                'readable' => is_readable($dir),
+                'writable' => is_writable($dir),
+                'files'    => is_dir($dir) ? glob($dir . '/*.json') : [],
+            ];
+        }
+
+        // state.json
+        $info['state_file_exists']   = file_exists(STATE_FILE);
+        $info['state_file_readable'] = is_readable(STATE_FILE);
+        $info['state_dir_writable']  = is_writable(dirname(STATE_FILE));
+
+        // Prova scrittura concreta
+        $test_file = EXERCISES_DIR . '/_write_test_' . time() . '.tmp';
+        $write_ok  = @file_put_contents($test_file, 'test') !== false;
+        if ($write_ok) @unlink($test_file);
+        $info['write_test'] = $write_ok ? 'OK' : 'FAILED — PHP non può scrivere in exercises/';
+
+        // Conta esercizi caricati
+        $all = readAllExercises();
+        $info['exercises_loaded'] = count($all);
+        $info['exercises_list']   = array_map(fn($e) => [
+            'id'          => $e['id'],
+            'title'       => $e['title'],
+            'classe'      => $e['classe'],
+            'source_file' => $e['source_file'],
+        ], $all);
+
+        // JSON parse errors nei file
+        $json_errors = [];
+        foreach (CLASSI as $classe) {
+            $dir = EXERCISES_DIR . '/' . $classe;
+            if (!is_dir($dir)) continue;
+            foreach (glob($dir . '/*.json') as $file) {
+                $raw = @file_get_contents($file);
+                if ($raw === false) { $json_errors[] = basename($file) . ': cannot read'; continue; }
+                json_decode($raw, true);
+                if (json_last_error() !== JSON_ERROR_NONE) {
+                    $json_errors[] = $classe . '/' . basename($file) . ': ' . json_last_error_msg();
+                }
+            }
+        }
+        $info['json_errors'] = $json_errors ?: 'none';
+
+        echo json_encode($info, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        break;
+
     default:
         http_response_code(400);
         echo json_encode(['error' => 'Unknown action: ' . htmlspecialchars($action)]);

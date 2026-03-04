@@ -191,6 +191,63 @@ body{font-family:'Outfit',sans-serif;background:var(--bg);color:var(--text);min-
 
 /* drag-over highlight */
 .ex-row.drag-over{border-color:var(--gold);background:rgba(245,200,66,.05)}
+
+/* ── IMPORT / DROP ZONE ── */
+#dropZone{border:2px dashed rgba(0,212,255,.25);border-radius:10px;padding:2.5rem;text-align:center;cursor:pointer;transition:all .25s;background:rgba(0,212,255,.03);position:relative}
+#dropZone:hover,#dropZone.drag-active{border-color:var(--cyan);background:rgba(0,212,255,.08)}
+#dropZone input[type=file]{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%}
+#dropIcon{font-size:2.5rem;margin-bottom:.5rem;transition:transform .2s}
+#dropZone:hover #dropIcon,#dropZone.drag-active #dropIcon{transform:scale(1.15)}
+#dropTitle{font-weight:700;font-size:.95rem;margin-bottom:.25rem}
+#dropSub{font-size:.78rem;color:var(--muted);font-family:'JetBrains Mono',monospace}
+
+#importPreview{display:none;margin-top:1rem}
+#previewHeader{display:flex;align-items:center;justify-content:space-between;margin-bottom:.6rem}
+#previewFilename{font-family:'JetBrains Mono',monospace;font-size:.78rem;color:var(--cyan)}
+#previewHeader button{font-size:.7rem;padding:.2rem .5rem;background:transparent;color:var(--muted);border:1px solid var(--border);border-radius:4px;cursor:pointer;transition:all .15s}
+#previewHeader button:hover{color:var(--red);border-color:rgba(255,59,92,.3)}
+.preview-item{display:flex;align-items:center;gap:.6rem;padding:.5rem .7rem;background:var(--panel2);border:1px solid var(--border);border-radius:6px;margin-bottom:.35rem;font-size:.83rem}
+.preview-item:last-child{margin-bottom:0}
+.pi-diff{font-family:'JetBrains Mono',monospace;font-size:.6rem;padding:.1rem .38rem;border-radius:2px;text-transform:uppercase;letter-spacing:.08em;flex-shrink:0}
+.pi-title{flex:1;font-weight:600}
+.pi-pts{font-family:'Bebas Neue',sans-serif;font-size:.95rem;color:var(--gold);flex-shrink:0}
+.pi-warn{color:var(--orange);font-size:.7rem;font-family:'JetBrains Mono',monospace}
+
+#importOptions{display:none;margin-top:1.2rem}
+.mode-opt{display:flex;gap:0;cursor:pointer}
+.mode-opt input{display:none}
+.mode-box{display:block;padding:.75rem 1rem;background:var(--panel2);border:1px solid var(--border);border-radius:8px;transition:all .2s;min-width:200px}
+.mode-opt input:checked + .mode-box{border-color:var(--gold);background:rgba(245,200,66,.07)}
+.mode-title{display:block;font-weight:700;font-size:.85rem;margin-bottom:.25rem}
+.mode-desc{display:block;font-size:.75rem;color:var(--muted);line-height:1.5}
+
+#importResult{margin-top:1rem;display:none;padding:.8rem 1.1rem;border-radius:7px;font-family:'JetBrains Mono',monospace;font-size:.8rem;line-height:1.6}
+#importResult.ok{background:rgba(57,232,90,.08);border:1px solid rgba(57,232,90,.25);color:var(--green)}
+#importResult.err{background:rgba(255,59,92,.08);border:1px solid rgba(255,59,92,.25);color:var(--red)}
+
+/* ── FILTER BAR ── */
+.filter-bar{display:flex;gap:.5rem;align-items:center;flex-wrap:wrap;margin-bottom:1rem;padding:.8rem 1rem;background:var(--panel);border:1px solid var(--border);border-radius:8px}
+.filter-bar label{font-family:'JetBrains Mono',monospace;font-size:.65rem;color:var(--muted);text-transform:uppercase;letter-spacing:.1em;white-space:nowrap}
+.filter-sel{background:var(--panel2);border:1px solid var(--border);border-radius:5px;color:var(--text);font-family:'Outfit',sans-serif;font-size:.8rem;padding:.32rem .6rem;outline:none;cursor:pointer;transition:border-color .2s}
+.filter-sel:focus{border-color:var(--gold)}
+.filter-reset{font-size:.7rem;padding:.3rem .6rem;background:transparent;color:var(--muted);border:1px solid var(--border);border-radius:4px;cursor:pointer;transition:all .15s;font-family:'Outfit',sans-serif;font-weight:600}
+.filter-reset:hover{color:var(--text);border-color:rgba(255,255,255,.2)}
+.filter-count{margin-left:auto;font-family:'JetBrains Mono',monospace;font-size:.65rem;color:var(--muted)}
+
+/* ── LANGUAGE / CLASS BADGES ── */
+.lang-badge{display:inline-block;font-family:'JetBrains Mono',monospace;font-size:.58rem;padding:.1rem .38rem;border-radius:2px;text-transform:uppercase;letter-spacing:.08em;background:rgba(0,212,255,.1);color:var(--cyan);border:1px solid rgba(0,212,255,.22)}
+.class-badge{display:inline-block;font-family:'JetBrains Mono',monospace;font-size:.58rem;padding:.1rem .38rem;border-radius:2px;text-transform:uppercase;letter-spacing:.08em;background:rgba(245,200,66,.1);color:var(--gold);border:1px solid rgba(245,200,66,.22)}
+
+/* ── LANG CHECKBOXES in editor ── */
+.lang-checks{display:flex;gap:.5rem;flex-wrap:wrap;margin-bottom:1rem}
+.lang-check{cursor:pointer}
+.lang-check input{display:none}
+.lang-chip{display:inline-block;font-family:'JetBrains Mono',monospace;font-size:.7rem;padding:.28rem .65rem;border-radius:4px;background:var(--panel2);border:1px solid var(--border);color:var(--muted);transition:all .18s;user-select:none}
+.lang-check input:checked + .lang-chip{background:rgba(0,212,255,.12);color:var(--cyan);border-color:rgba(0,212,255,.35)}
+
+/* import classe select */
+.import-classe-row{margin-top:.8rem;display:flex;align-items:center;gap:.8rem}
+.import-classe-row label{font-family:'JetBrains Mono',monospace;font-size:.68rem;color:var(--muted);text-transform:uppercase;letter-spacing:.1em}
 </style>
 </head>
 <body>
@@ -246,14 +303,35 @@ body{font-family:'Outfit',sans-serif;background:var(--bg);color:var(--text);min-
       </div>
     </div>
 
+    <div class="field-row-2">
+      <div>
+        <label class="field-label">Classe</label>
+        <select class="field-select" id="eClasse" style="width:100%">
+          <option value="classe3">Classe 3</option>
+          <option value="classe4">Classe 4</option>
+          <option value="classe5">Classe 5</option>
+        </select>
+      </div>
+      <div>
+        <label class="field-label">Difficoltà</label>
+        <select class="field-select" id="eDifficulty" style="width:100%">
+          <option value="easy">🟢 Facile</option>
+          <option value="medium">🟡 Medio</option>
+          <option value="hard">🟣 Difficile</option>
+          <option value="boss">🔴 Boss</option>
+        </select>
+      </div>
+    </div>
+
     <div>
-      <label class="field-label">Difficoltà</label>
-      <select class="field-select" id="eDifficulty">
-        <option value="easy">🟢 Facile</option>
-        <option value="medium">🟡 Medio</option>
-        <option value="hard">🟣 Difficile</option>
-        <option value="boss">🔴 Boss</option>
-      </select>
+      <label class="field-label">Linguaggi</label>
+      <div class="lang-checks" id="eLinguaggio">
+        <label class="lang-check"><input type="checkbox" value="PHP"><span class="lang-chip">PHP</span></label>
+        <label class="lang-check"><input type="checkbox" value="HTML/CSS"><span class="lang-chip">HTML/CSS</span></label>
+        <label class="lang-check"><input type="checkbox" value="JavaScript"><span class="lang-chip">JavaScript</span></label>
+        <label class="lang-check"><input type="checkbox" value="SQL"><span class="lang-chip">SQL</span></label>
+        <label class="lang-check"><input type="checkbox" value="Java"><span class="lang-chip">Java</span></label>
+      </div>
     </div>
 
     <div class="editor-section">
@@ -318,13 +396,44 @@ body{font-family:'Outfit',sans-serif;background:var(--bg);color:var(--text);min-
 
 <!-- TAB: ESERCIZI -->
 <div class="tab-pane active" id="tab-exercises">
-  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:1rem;flex-wrap:wrap;gap:.6rem">
+  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:.8rem;flex-wrap:wrap;gap:.6rem">
     <div style="font-size:.8rem;color:var(--muted);font-family:'JetBrains Mono',monospace" id="exCount"></div>
     <div style="display:flex;gap:.5rem">
       <button class="btn btn-gold" onclick="openEditor(null)">＋ Nuovo esercizio</button>
       <button class="btn btn-ghost" onclick="resetExState()">↺ Reset stati</button>
     </div>
   </div>
+
+  <!-- FILTER BAR -->
+  <div class="filter-bar">
+    <label>Classe</label>
+    <select class="filter-sel" id="fClasse" onchange="applyFilters()">
+      <option value="">Tutte</option>
+      <option value="classe3">Classe 3</option>
+      <option value="classe4">Classe 4</option>
+      <option value="classe5">Classe 5</option>
+    </select>
+    <label>Linguaggio</label>
+    <select class="filter-sel" id="fLinguaggio" onchange="applyFilters()">
+      <option value="">Tutti</option>
+      <option value="PHP">PHP</option>
+      <option value="HTML/CSS">HTML/CSS</option>
+      <option value="JavaScript">JavaScript</option>
+      <option value="SQL">SQL</option>
+      <option value="Java">Java</option>
+    </select>
+    <label>Difficoltà</label>
+    <select class="filter-sel" id="fDifficulty" onchange="applyFilters()">
+      <option value="">Tutte</option>
+      <option value="easy">Facile</option>
+      <option value="medium">Medio</option>
+      <option value="hard">Difficile</option>
+      <option value="boss">Boss</option>
+    </select>
+    <button class="filter-reset" onclick="resetFilters()">✕ Reset filtri</button>
+    <span class="filter-count" id="filterCount"></span>
+  </div>
+
   <div id="exList"></div>
 </div>
 
@@ -371,20 +480,81 @@ body{font-family:'Outfit',sans-serif;background:var(--bg);color:var(--text);min-
 
 <!-- TAB: IMPOSTAZIONI -->
 <div class="tab-pane" id="tab-settings">
-  <div class="card" style="max-width:500px">
-    <div class="card-head"><span>⚙️</span><h3>IMPOSTAZIONI</h3></div>
-    <div class="card-body">
-      <p style="font-size:.85rem;color:var(--muted);margin-bottom:1rem">
-        Per cambiare la password modifica la costante <code style="background:rgba(255,255,255,.07);padding:2px 6px;border-radius:3px">TEACHER_PASS</code> in <code style="background:rgba(255,255,255,.07);padding:2px 6px;border-radius:3px">api.php</code>.
-      </p>
-      <p style="font-size:.85rem;color:var(--muted);margin-bottom:1.5rem">
-        Gli esercizi sono salvati in <code style="background:rgba(255,255,255,.07);padding:2px 6px;border-radius:3px">exercises.json</code> — puoi modificarlo direttamente prima della lezione per predisporre gli esercizi.
-      </p>
-      <div style="border-top:1px solid var(--border);padding-top:1rem">
-        <p style="font-size:.78rem;color:var(--red);margin-bottom:.8rem;font-family:'JetBrains Mono',monospace">ZONA PERICOLOSA</p>
-        <button class="btn btn-danger" onclick="resetAll()">⚠ Reset totale (squadre + punteggi + stati)</button>
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:1.5rem;max-width:960px">
+
+    <!-- IMPORT JSON -->
+    <div class="card" style="grid-column:1/-1">
+      <div class="card-head"><span>📂</span><h3>IMPORTA ESERCIZI DA FILE JSON</h3></div>
+      <div class="card-body">
+        <div id="dropZone">
+          <div id="dropIcon">📄</div>
+          <div id="dropTitle">Trascina qui il file JSON</div>
+          <div id="dropSub">oppure clicca per selezionare</div>
+          <input type="file" id="fileInput" accept=".json,application/json">
+        </div>
+        <div id="importPreview">
+          <div id="previewHeader">
+            <span id="previewFilename"></span>
+            <button onclick="clearImport()">✕ Rimuovi</button>
+          </div>
+          <div id="previewList"></div>
+        </div>
+        <div id="importOptions">
+          <div class="import-classe-row">
+            <label>Classe di destinazione</label>
+            <select class="filter-sel" id="importClasse">
+              <option value="classe3">Classe 3</option>
+              <option value="classe4">Classe 4</option>
+              <option value="classe5" selected>Classe 5</option>
+            </select>
+          </div>
+          <div style="font-size:.72rem;color:var(--muted);font-family:'JetBrains Mono',monospace;text-transform:uppercase;letter-spacing:.1em;margin-bottom:.6rem;margin-top:.8rem">Modalità importazione</div>
+          <div style="display:flex;gap:.8rem;flex-wrap:wrap">
+            <label class="mode-opt">
+              <input type="radio" name="importMode" value="append" checked>
+              <span class="mode-box">
+                <span class="mode-title">➕ Aggiungi</span>
+                <span class="mode-desc">Aggiunge agli esercizi esistenti. Salta i duplicati (stesso id).</span>
+              </span>
+            </label>
+            <label class="mode-opt">
+              <input type="radio" name="importMode" value="replace">
+              <span class="mode-box">
+                <span class="mode-title">🔄 Sostituisci</span>
+                <span class="mode-desc">Elimina tutti gli esercizi esistenti e li sostituisce con quelli del file.</span>
+              </span>
+            </label>
+          </div>
+          <button class="btn btn-gold" id="importBtn" style="margin-top:1rem;padding:.6rem 1.5rem" onclick="doImport()">
+            📥 Importa esercizi
+          </button>
+        </div>
+        <div id="importResult"></div>
       </div>
     </div>
+
+    <!-- NOTE -->
+    <div class="card">
+      <div class="card-head"><span>ℹ️</span><h3>NOTE</h3></div>
+      <div class="card-body" style="font-size:.84rem;color:var(--muted);line-height:1.8">
+        <p>La password si cambia nella costante <code style="background:rgba(255,255,255,.07);padding:1px 5px;border-radius:3px">TEACHER_PASS</code> in <code style="background:rgba(255,255,255,.07);padding:1px 5px;border-radius:3px">api.php</code>.</p><br>
+        <p>Il JSON deve essere un <strong style="color:var(--text)">array di esercizi</strong> o un <strong style="color:var(--text)">singolo oggetto</strong>. Campi obbligatori: <code style="background:rgba(255,255,255,.07);padding:1px 5px;border-radius:3px">id</code>, <code style="background:rgba(255,255,255,.07);padding:1px 5px;border-radius:3px">title</code>, <code style="background:rgba(255,255,255,.07);padding:1px 5px;border-radius:3px">tasks</code>.</p><br>
+        <p>Gli stati (unlock, timer, soluzione) vengono sempre resettati all'importazione.</p>
+      </div>
+    </div>
+
+    <!-- ZONA PERICOLOSA -->
+    <div class="card">
+      <div class="card-head"><span>⚠️</span><h3>ZONA PERICOLOSA</h3></div>
+      <div class="card-body">
+        <p style="font-size:.82rem;color:var(--muted);margin-bottom:1rem">Queste azioni non sono reversibili.</p>
+        <div style="display:flex;flex-direction:column;gap:.6rem">
+          <button class="btn btn-danger" onclick="resetExState()">↺ Reset stati esercizi</button>
+          <button class="btn btn-danger" onclick="resetAll()">⚠ Reset totale (squadre + punteggi + stati)</button>
+        </div>
+      </div>
+    </div>
+
   </div>
 </div>
 
@@ -412,6 +582,7 @@ async function doLogin() {
       document.getElementById('loginWrap').style.display = 'none';
       data = await getAll();
       buildPresets();
+      initDropZone();
       render();
       startPoll();
     } else {
@@ -465,15 +636,38 @@ function render() {
 // ══════════════════════════════════════════════════════════════════════════
 //  EXERCISES PANEL
 // ══════════════════════════════════════════════════════════════════════════
-const DIFF_LABELS = { easy:'🟢 Facile', medium:'🟡 Medio', hard:'🟣 Difficile', boss:'🔴 Boss' };
+const DIFF_LABELS  = { easy:'🟢 Facile', medium:'🟡 Medio', hard:'🟣 Difficile', boss:'🔴 Boss' };
+const CLASS_LABELS = { classe3:'3ª', classe4:'4ª', classe5:'5ª' };
+const ALL_LANGS    = ['PHP','HTML/CSS','JavaScript','SQL','Java'];
+
+function applyFilters() { renderExercises(); }
+function resetFilters() {
+  document.getElementById('fClasse').value     = '';
+  document.getElementById('fLinguaggio').value = '';
+  document.getElementById('fDifficulty').value = '';
+  renderExercises();
+}
 
 function renderExercises() {
-  const list = data.exercises || [];
-  document.getElementById('exCount').textContent = list.length + ' esercizi';
+  const all  = data.exercises || [];
+  const fc   = document.getElementById('fClasse')?.value     || '';
+  const fl   = document.getElementById('fLinguaggio')?.value || '';
+  const fd   = document.getElementById('fDifficulty')?.value || '';
+  const list = all.filter(ex => {
+    if (fc && ex.classe !== fc) return false;
+    if (fl && !(ex.linguaggio || []).includes(fl)) return false;
+    if (fd && ex.difficulty !== fd) return false;
+    return true;
+  });
+  const filtered = fc || fl || fd;
+  document.getElementById('exCount').textContent = all.length + ' esercizi totali';
+  document.getElementById('filterCount').textContent = filtered ? `${list.length} visualizzati` : '';
   const el = document.getElementById('exList');
   el.innerHTML = '';
   if (!list.length) {
-    el.innerHTML = '<div style="text-align:center;padding:3rem;color:var(--muted);font-family:\'JetBrains Mono\',monospace;font-size:.8rem">Nessun esercizio — clicca "+ Nuovo esercizio" per crearne uno.</div>';
+    el.innerHTML = filtered
+      ? '<div style="text-align:center;padding:2rem;color:var(--muted);font-family:\'JetBrains Mono\',monospace;font-size:.8rem">Nessun esercizio corrisponde ai filtri.</div>'
+      : '<div style="text-align:center;padding:3rem;color:var(--muted);font-family:\'JetBrains Mono\',monospace;font-size:.8rem">Nessun esercizio — clicca "+ Nuovo esercizio" per crearne uno.</div>';
     return;
   }
   list.forEach(ex => {
@@ -574,10 +768,16 @@ function openEditor(id) {
   document.getElementById('ePoints').value     = ex?.points      ?? 100;
   document.getElementById('eDuration').value   = ex ? Math.round(ex.duration/60) : 15;
   document.getElementById('eDifficulty').value = ex?.difficulty  || 'easy';
+  document.getElementById('eClasse').value     = ex?.classe      || 'classe5';
   document.getElementById('eTheory').value     = ex?.theory      || '';
   document.getElementById('eDesc').value       = ex?.description || '';
   document.getElementById('eSolCode').value    = ex?.solution_code || '';
   document.getElementById('eSolNote').value    = ex?.solution_note || '';
+  // Linguaggi: tick le checkbox corrispondenti
+  const activeLangs = ex?.linguaggio || [];
+  document.querySelectorAll('#eLinguaggio input[type=checkbox]').forEach(cb => {
+    cb.checked = activeLangs.includes(cb.value);
+  });
 
   // Tasks
   const tl = document.getElementById('taskList'); tl.innerHTML = '';
@@ -615,11 +815,14 @@ async function saveExercise() {
     code:     row.querySelector('.cb-code').value,
   })).filter(b => b.code.trim());
 
+  const linguaggio = [...document.querySelectorAll('#eLinguaggio input:checked')].map(cb => cb.value);
   const params = {
     title,
     points:        document.getElementById('ePoints').value,
     duration:      parseInt(document.getElementById('eDuration').value) * 60,
     difficulty:    document.getElementById('eDifficulty').value,
+    classe:        document.getElementById('eClasse').value,
+    linguaggio:    JSON.stringify(linguaggio),
     theory:        document.getElementById('eTheory').value,
     description:   document.getElementById('eDesc').value,
     solution_code: document.getElementById('eSolCode').value,
@@ -793,6 +996,150 @@ function flash(msg, err=0){
   clearTimeout(el._t); el._t=setTimeout(()=>el.className='',2400);
 }
 
+
+// ══════════════════════════════════════════════════════════════════════════
+//  IMPORT JSON
+// ══════════════════════════════════════════════════════════════════════════
+let importedJson = null;
+let importedFilename = '';
+
+const DIFF_COLORS = {
+  easy:   'background:rgba(57,232,90,.12);color:var(--green);border:1px solid rgba(57,232,90,.25)',
+  medium: 'background:rgba(245,200,66,.1);color:var(--gold);border:1px solid rgba(245,200,66,.2)',
+  hard:   'background:rgba(176,109,255,.1);color:var(--purple);border:1px solid rgba(176,109,255,.2)',
+  boss:   'background:rgba(255,59,92,.1);color:var(--red);border:1px solid rgba(255,59,92,.2)',
+};
+
+function initDropZone() {
+  const zone  = document.getElementById('dropZone');
+  const input = document.getElementById('fileInput');
+
+  // Drag events
+  zone.addEventListener('dragover',  e => { e.preventDefault(); zone.classList.add('drag-active'); });
+  zone.addEventListener('dragleave', e => zone.classList.remove('drag-active'));
+  zone.addEventListener('drop', e => {
+    e.preventDefault();
+    zone.classList.remove('drag-active');
+    const file = e.dataTransfer.files[0];
+    if (file) loadFile(file);
+  });
+
+  // Click to select
+  input.addEventListener('change', e => {
+    if (e.target.files[0]) loadFile(e.target.files[0]);
+  });
+}
+
+function loadFile(file) {
+  if (!file.name.endsWith('.json') && file.type !== 'application/json') {
+    showImportResult('Seleziona un file .json', false);
+    return;
+  }
+  importedFilename = file.name;
+  const reader = new FileReader();
+  reader.onload = e => parseImportJson(e.target.result);
+  reader.readAsText(file);
+}
+
+function parseImportJson(raw) {
+  let parsed;
+  try {
+    parsed = JSON.parse(raw);
+  } catch(err) {
+    showImportResult('JSON non valido: ' + err.message, false);
+    return;
+  }
+
+  // Accetta array o singolo oggetto
+  if (!Array.isArray(parsed)) parsed = [parsed];
+
+  importedJson = parsed;
+  showPreview(parsed);
+}
+
+function showPreview(exercises) {
+  document.getElementById('dropZone').style.display    = 'none';
+  document.getElementById('importPreview').style.display = 'block';
+  document.getElementById('importOptions').style.display = 'block';
+  document.getElementById('importResult').style.display  = 'none';
+
+  document.getElementById('previewFilename').textContent = '📄 ' + importedFilename + ' — ' + exercises.length + ' esercizi';
+
+  const list = document.getElementById('previewList');
+  list.innerHTML = '';
+
+  // Check existing ids for duplicates
+  const existingIds = (data?.exercises || []).map(e => e.id);
+
+  exercises.forEach(ex => {
+    const diff    = ex.difficulty || 'easy';
+    const isDup   = existingIds.includes(ex.id);
+    const item    = document.createElement('div');
+    item.className = 'preview-item';
+    item.innerHTML = `
+      <span class="pi-diff" style="${DIFF_COLORS[diff] || DIFF_COLORS.easy}">${diff}</span>
+      <span class="pi-title">${ex.title || '(senza titolo)'}</span>
+      <span class="pi-pts">${ex.points || 0} pts</span>
+      ${isDup ? '<span class="pi-warn">⚠ id duplicato</span>' : ''}`;
+    list.appendChild(item);
+  });
+}
+
+function clearImport() {
+  importedJson     = null;
+  importedFilename = '';
+  document.getElementById('dropZone').style.display      = 'block';
+  document.getElementById('importPreview').style.display  = 'none';
+  document.getElementById('importOptions').style.display  = 'none';
+  document.getElementById('importResult').style.display   = 'none';
+  document.getElementById('fileInput').value = '';
+}
+
+async function doImport() {
+  if (!importedJson) { flash('Nessun file caricato', 1); return; }
+
+  const mode = document.querySelector('input[name="importMode"]:checked')?.value || 'append';
+  const btn  = document.getElementById('importBtn');
+  btn.disabled    = true;
+  btn.textContent = '⏳ Importazione...';
+
+  try {
+    const classe = document.getElementById('importClasse')?.value || 'classe5';
+    const r = await post('import_exercises', {
+      json: JSON.stringify(importedJson),
+      mode,
+      classe,
+    });
+
+    if (r.ok) {
+      const msg = mode === 'replace'
+        ? `✓ Sostituzione completata: ${r.imported} esercizi caricati.`
+        : `✓ Aggiunti ${r.imported} esercizi${r.skipped > 0 ? `, saltati ${r.skipped} duplicati` : ''}. Totale: ${r.total}.`;
+      showImportResult(msg, true);
+      clearImport();
+      await refresh();
+      // Vai al tab esercizi
+      switchTab('exercises');
+      flash('Importazione completata!');
+    } else {
+      showImportResult('Errore: ' + (r.error || 'risposta non valida'), false);
+    }
+  } catch(err) {
+    showImportResult('Errore di rete: ' + err.message, false);
+  }
+
+  btn.disabled    = false;
+  btn.textContent = '📥 Importa esercizi';
+}
+
+function showImportResult(msg, ok) {
+  const el = document.getElementById('importResult');
+  el.textContent  = msg;
+  el.className    = ok ? 'ok' : 'err';
+  el.style.display = 'block';
+}
+
+// Init drop zone quando il DOM è pronto (chiamato dopo il login)
 // ── Keyboard shortcuts ──
 document.addEventListener('keydown', e => {
   if (e.key==='Escape') { closeTeamEdit(); closeEditor(); }

@@ -120,6 +120,11 @@ pre{padding:1.2rem;font-family:'JetBrains Mono',monospace;font-size:.79rem;line-
 @keyframes spin{to{transform:rotate(360deg)}}
 .wait-t{font-family:'Bebas Neue',sans-serif;font-size:2.5rem;letter-spacing:.06em;background:linear-gradient(135deg,#fff,var(--gold));-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text}
 .wait-s{color:var(--muted);font-size:.82rem;font-family:'JetBrains Mono',monospace}
+
+/* CLASS / LANG BADGES */
+.ex-meta-badges{display:flex;gap:.4rem;flex-wrap:wrap;margin-bottom:.8rem}
+.badge-lang{display:inline-block;font-family:'JetBrains Mono',monospace;font-size:.62rem;padding:.15rem .45rem;border-radius:3px;background:rgba(0,212,255,.1);color:var(--cyan);border:1px solid rgba(0,212,255,.2);text-transform:uppercase;letter-spacing:.08em}
+.badge-class{display:inline-block;font-family:'JetBrains Mono',monospace;font-size:.62rem;padding:.15rem .45rem;border-radius:3px;background:rgba(245,200,66,.08);color:var(--gold);border:1px solid rgba(245,200,66,.18);text-transform:uppercase;letter-spacing:.08em}
 </style>
 </head>
 <body>
@@ -255,6 +260,17 @@ function buildCard(ex) {
     <span class="ex-title-s">${ex.title}</span>
     <span class="pts-badge">🏆 ${ex.points} pts</span>`;
   card.appendChild(head);
+
+  // Class + language badges (if present)
+  if (ex.classe || (ex.linguaggio && ex.linguaggio.length)) {
+    const meta = document.createElement('div');
+    meta.className = 'ex-meta-badges';
+    meta.style.padding = '0 1.5rem .2rem';
+    const classLabels = { classe3:'Classe 3', classe4:'Classe 4', classe5:'Classe 5' };
+    if (ex.classe) meta.innerHTML += `<span class="badge-class">📚 ${classLabels[ex.classe]||ex.classe}</span>`;
+    (ex.linguaggio||[]).forEach(l => { meta.innerHTML += `<span class="badge-lang">${l}</span>`; });
+    card.appendChild(meta);
+  }
 
   // Timer bar (only if timer was ever started)
   if (ex.timer_end !== null) {

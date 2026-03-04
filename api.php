@@ -1,23 +1,25 @@
 <?php
 /**
- * api.php — Backend classroom
- * Gestisce stato (squadre, timer, livelli) ed esercizi via JSON
+ * api.php — Backend Classroom
+ * Esercizi organizzati in exercises/classe3|4|5/*.json
  */
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store');
 
-define('STATE_FILE',     __DIR__ . '/state.json');
-define('EXERCISES_FILE', __DIR__ . '/exercises.json');
-define('TEACHER_PASS',   'prof2025'); // ← CAMBIA PRIMA DI USARE IN CLASSE
+define('STATE_FILE',      __DIR__ . '/state.json');
+define('EXERCISES_DIR',   __DIR__ . '/exercises');
+define('TEACHER_PASS',    'prof2025');
+
+const CLASSI     = ['classe3', 'classe4', 'classe5'];
+const LINGUAGGI  = ['PHP', 'HTML/CSS', 'JavaScript', 'SQL', 'Java'];
 
 // ══════════════════════════════════════════════════════════════════════════
 //  AUTH
 // ══════════════════════════════════════════════════════════════════════════
 function checkAuth(): bool {
     $pass = $_POST['pass'] ?? $_GET['pass'] ?? '';
-    return hash_equals(TEACHER_PASS, $pass);   // timing-safe compare
+    return hash_equals(TEACHER_PASS, $pass);
 }
-
 function requireAuth(): void {
     if (!checkAuth()) {
         http_response_code(403);
@@ -26,20 +28,8 @@ function requireAuth(): void {
     }
 }
 
-// Endpoint dedicato al login: risponde ok/error in base alla password
-// NON usa skipAuth — così il teacher.php verifica davvero la password
-function handleLogin(): void {
-    if (checkAuth()) {
-        echo json_encode(['ok' => true]);
-    } else {
-        http_response_code(403);
-        echo json_encode(['ok' => false, 'error' => 'Password errata']);
-    }
-    exit;
-}
-
 // ══════════════════════════════════════════════════════════════════════════
-//  STATE (squadre + livelli)
+//  STATE (squadre + annunci)
 // ══════════════════════════════════════════════════════════════════════════
 function defaultState(): array {
     return [
@@ -53,127 +43,156 @@ function defaultState(): array {
         'last_updated'  => time(),
     ];
 }
-
 function readState(): array {
-    if (!file_exists(STATE_FILE)) {
-        $s = defaultState();
-        writeState($s);
-        return $s;
-    }
+    if (!file_exists(STATE_FILE)) { $s = defaultState(); writeState($s); return $s; }
     return json_decode(file_get_contents(STATE_FILE), true) ?? defaultState();
 }
-
 function writeState(array $s): void {
     $s['last_updated'] = time();
     file_put_contents(STATE_FILE, json_encode($s, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE), LOCK_EX);
 }
 
 // ══════════════════════════════════════════════════════════════════════════
-//  EXERCISES
+//  EXERCISES — lettura/scrittura da exercises/classeX/*.json
 // ══════════════════════════════════════════════════════════════════════════
 
-/*
- * Struttura esercizio:
- * {
- *   "id":       "ex_1234",          // univoco, generato server-side
- *   "title":    "Titolo esercizio",
- *   "points":   100,
- *   "duration": 900,                // secondi per il timer
- *   "difficulty": "easy|medium|hard|boss",
- *   "theory":   "HTML/testo teoria (opzionale)",
- *   "description": "Testo descrittivo del problema",
- *   "tasks":    ["task 1", "task 2", ...],
- *   "code_blocks": [                // opzionale
- *       {"filename": "foo.php", "language": "php", "code": "<?php ..."}
- *   ],
- *   "links": [                      // opzionale
- *       {"label": "Docs PHP", "url": "https://..."}
- *   ],
- *   "solution_code": "...",         // mostrata solo quando teacher sblocca
- *   "solution_note": "...",
- *   "unlocked":          false,
- *   "timer_end":         null,
- *   "solution_visible":  false
- * }
+/**
+ * Legge tutti i JSON da tutte le sottocartelle di classe.
+ * Restituisce un array piatto di esercizi con il campo 'source_file'
+ * che indica il percorso relativo del file (es. "classe5/bibliotrack.json")
  */
-
-function readExercises(): array {
-    if (!file_exists(EXERCISES_FILE)) {
-        $ex = defaultExercises();
-        writeExercises($ex);
-        return $ex;
+function readAllExercises(): array {
+    $all = [];
+    foreach (CLASSI as $classe) {
+        $dir = EXERCISES_DIR . '/' . $classe;
+        if (!is_dir($dir)) { mkdir($dir, 0755, true); continue; }
+        foreach (glob($dir . '/*.json') as $file) {
+            $raw  = file_get_contents($file);
+            $data = json_decode($raw, true);
+            if ($data === null) continue;
+            // Accetta array o singolo oggetto
+            if (isset($data['id'])) $data = [$data];
+            if (!is_array($data))   continue;
+            $rel = $classe . '/' . basename($file);
+            foreach ($data as $ex) {
+                $ex['source_file'] = $rel;
+                // Assicura che classe sia coerente con la cartella
+                $ex['classe'] = $classe;
+                $all[] = normalizeExercise($ex);
+            }
+        }
     }
-    return json_decode(file_get_contents(EXERCISES_FILE), true) ?? [];
+    return $all;
 }
 
-function writeExercises(array $ex): void {
-    file_put_contents(EXERCISES_FILE, json_encode($ex, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE), LOCK_EX);
+/**
+ * Salva un singolo esercizio nel suo file sorgente.
+ * Se source_file non è definito, usa classe/exercises.json come default.
+ */
+function saveExercise(array $ex): void {
+    $classe = $ex['classe'] ?? 'classe5';
+    $rel    = $ex['source_file'] ?? ($classe . '/exercises.json');
+    $file   = EXERCISES_DIR . '/' . $rel;
+    $dir    = dirname($file);
+    if (!is_dir($dir)) mkdir($dir, 0755, true);
+
+    // Leggi il file esistente, aggiorna o aggiungi l'esercizio
+    $current = [];
+    if (file_exists($file)) {
+        $raw     = file_get_contents($file);
+        $decoded = json_decode($raw, true);
+        if (is_array($decoded)) {
+            $current = isset($decoded['id']) ? [$decoded] : $decoded;
+        }
+    }
+
+    $found = false;
+    foreach ($current as &$e) {
+        if ($e['id'] === $ex['id']) { $e = $ex; $found = true; break; }
+    }
+    if (!$found) $current[] = $ex;
+
+    file_put_contents($file, json_encode($current, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE), LOCK_EX);
+}
+
+/**
+ * Elimina un esercizio dal suo file sorgente.
+ */
+function deleteExerciseFromFile(string $id): bool {
+    foreach (CLASSI as $classe) {
+        $dir = EXERCISES_DIR . '/' . $classe;
+        if (!is_dir($dir)) continue;
+        foreach (glob($dir . '/*.json') as $file) {
+            $raw  = file_get_contents($file);
+            $data = json_decode($raw, true);
+            if ($data === null) continue;
+            if (isset($data['id'])) $data = [$data];
+            $filtered = array_values(array_filter($data, fn($e) => $e['id'] !== $id));
+            if (count($filtered) !== count($data)) {
+                file_put_contents($file, json_encode($filtered, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE), LOCK_EX);
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
+/**
+ * Applica uno stato (unlock/timer/solution) a un esercizio nel suo file.
+ */
+function updateExerciseState(string $id, array $fields): void {
+    foreach (CLASSI as $classe) {
+        $dir = EXERCISES_DIR . '/' . $classe;
+        if (!is_dir($dir)) continue;
+        foreach (glob($dir . '/*.json') as $file) {
+            $raw  = file_get_contents($file);
+            $data = json_decode($raw, true);
+            if ($data === null) continue;
+            $single = isset($data['id']);
+            if ($single) $data = [$data];
+            $changed = false;
+            foreach ($data as &$e) {
+                if ($e['id'] === $id) {
+                    foreach ($fields as $k => $v) $e[$k] = $v;
+                    $changed = true; break;
+                }
+            }
+            if ($changed) {
+                file_put_contents($file, json_encode($single ? $data[0] : $data, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE), LOCK_EX);
+                return;
+            }
+        }
+    }
+}
+
+/**
+ * Normalizza un esercizio garantendo tutti i campi.
+ */
+function normalizeExercise(array $e): array {
+    return [
+        'id'               => (string)($e['id']            ?? uniqid('ex_')),
+        'title'            => (string)($e['title']          ?? 'Senza titolo'),
+        'classe'           => in_array($e['classe'] ?? '', CLASSI) ? $e['classe'] : 'classe5',
+        'linguaggio'       => is_array($e['linguaggio'] ?? null) ? $e['linguaggio'] : (isset($e['linguaggio']) ? [$e['linguaggio']] : []),
+        'points'           => (int)($e['points']            ?? 100),
+        'duration'         => (int)($e['duration']          ?? 900),
+        'difficulty'       => in_array($e['difficulty'] ?? '', ['easy','medium','hard','boss']) ? $e['difficulty'] : 'easy',
+        'theory'           => (string)($e['theory']          ?? ''),
+        'description'      => (string)($e['description']     ?? ''),
+        'tasks'            => is_array($e['tasks']  ?? null)       ? $e['tasks']       : [],
+        'code_blocks'      => is_array($e['code_blocks'] ?? null)  ? $e['code_blocks'] : [],
+        'links'            => is_array($e['links']  ?? null)       ? $e['links']       : [],
+        'solution_code'    => (string)($e['solution_code']   ?? ''),
+        'solution_note'    => (string)($e['solution_note']   ?? ''),
+        'unlocked'         => (bool)($e['unlocked']          ?? false),
+        'timer_end'        => isset($e['timer_end']) && $e['timer_end'] !== null ? (int)$e['timer_end'] : null,
+        'solution_visible' => (bool)($e['solution_visible']  ?? false),
+        'source_file'      => (string)($e['source_file']     ?? ''),
+    ];
 }
 
 function newId(): string {
     return 'ex_' . substr(md5(uniqid('', true)), 0, 8);
-}
-
-function defaultExercises(): array {
-    return [
-        [
-            'id'          => 'ex_001',
-            'title'       => 'Array e foreach',
-            'points'      => 100,
-            'duration'    => 900,
-            'difficulty'  => 'easy',
-            'theory'      => 'Un <b>array</b> in PHP è una lista ordinata di valori: <code>$lista = [\'a\', \'b\', \'c\']</code>. Si scorre con <code>foreach ($lista as $item)</code>.',
-            'description' => 'Crea un file <code>ingredienti.php</code> con gli array per il generatore di storie.',
-            'tasks'       => [
-                'Crea un array <code>$eroi</code> con almeno 5 nomi fantasy',
-                'Crea un array <code>$luoghi</code> con almeno 5 luoghi',
-                'Stampa ogni array in una lista <code>&lt;ul&gt;</code> con <code>foreach</code>',
-                '<strong>Bonus (+20pt):</strong> usa <code>count()</code> per mostrare quanti elementi ha ogni array',
-            ],
-            'code_blocks' => [],
-            'links'       => [
-                ['label' => 'PHP: array', 'url' => 'https://www.php.net/manual/it/language.types.array.php'],
-                ['label' => 'PHP: foreach', 'url' => 'https://www.php.net/manual/it/control-structures.foreach.php'],
-            ],
-            'solution_code'      => "<?php\n\$eroi = ['Aldric', 'Lyra', 'Korg', 'Serafina', 'Theron'];\n\$luoghi = ['la foresta oscura', 'il castello', 'le caverne', 'la torre', 'il mercato'];\n\nforeach (['Eroi' => \$eroi, 'Luoghi' => \$luoghi] as \$nome => \$arr) {\n    echo \"<h3>\$nome (\" . count(\$arr) . \" elementi)</h3><ul>\";\n    foreach (\$arr as \$item) echo \"<li>\" . htmlspecialchars(\$item) . \"</li>\";\n    echo \"</ul>\";\n}",
-            'solution_note'      => 'Il foreach esterno usa un array associativo come metadato: la chiave è il titolo, il valore è l\'array da stampare.',
-            'unlocked'           => false,
-            'timer_end'          => null,
-            'solution_visible'   => false,
-        ],
-        [
-            'id'          => 'ex_002',
-            'title'       => 'Funzioni e valori di default',
-            'points'      => 150,
-            'duration'    => 1200,
-            'difficulty'  => 'medium',
-            'theory'      => 'Una <b>funzione</b> è un blocco riutilizzabile: <code>function nome($p = \'default\') { return $valore; }</code>. <code>array_rand($arr)</code> restituisce un indice casuale.',
-            'description' => 'Crea <code>funzioni.php</code> con le funzioni core del generatore di storie.',
-            'tasks'       => [
-                'Funzione <code>elementoCasuale($array)</code> → elemento random',
-                'Funzione <code>generaStoria($eroi, $luoghi, $oggetti, $stile = \'epico\')</code>',
-                'Funzione <code>generaOroscopo($nome, $segno)</code>',
-                'Testa stampando 3 storie in un ciclo <code>for</code>',
-                '<strong>Bonus (+30pt):</strong> parametro <code>$stile</code> che cambia il tono (epico/comico/horror)',
-            ],
-            'code_blocks' => [
-                [
-                    'filename' => 'struttura suggerita',
-                    'language' => 'php',
-                    'code'     => "function elementoCasuale(array \$array): string {\n    // ...\n}\n\nfunction generaStoria(array \$eroi, array \$luoghi, array \$oggetti, string \$stile = 'epico'): string {\n    // ...\n}",
-                ],
-            ],
-            'links'       => [
-                ['label' => 'PHP: functions', 'url' => 'https://www.php.net/manual/it/functions.user-defined.php'],
-                ['label' => 'PHP: array_rand', 'url' => 'https://www.php.net/manual/it/function.array-rand.php'],
-            ],
-            'solution_code'      => "<?php\nfunction elementoCasuale(array \$array): string {\n    return \$array[array_rand(\$array)];\n}\n\nfunction generaStoria(array \$eroi, array \$luoghi, array \$oggetti, string \$stile = 'epico'): string {\n    \$intro = ['epico' => 'Con coraggio, ', 'comico' => 'Per puro caso, ', 'horror' => 'Nelle tenebre, '];\n    return (\$intro[\$stile] ?? \$intro['epico']) . elementoCasuale(\$eroi) . ' trovò ' . elementoCasuale(\$oggetti) . ' ' . elementoCasuale(\$luoghi) . '.';\n}",
-            'solution_note'      => 'Il parametro con valore di default evita di passarlo ogni volta. L\'operatore ?? è il fallback se arriva uno stile sconosciuto.',
-            'unlocked'           => false,
-            'timer_end'          => null,
-            'solution_visible'   => false,
-        ],
-    ];
 }
 
 // ══════════════════════════════════════════════════════════════════════════
@@ -183,52 +202,41 @@ $action = $_POST['action'] ?? $_GET['action'] ?? 'get_all';
 
 switch ($action) {
 
-    // ── Pubblici (studenti) ──────────────────────────────────────────────
-
+    // ── Login ─────────────────────────────────────────────────────────────
     case 'login':
-        handleLogin();
+        echo json_encode(checkAuth() ? ['ok' => true] : ['ok' => false, 'error' => 'Password errata']);
         break;
 
+    // ── Dati pubblici (studenti) ──────────────────────────────────────────
     case 'get_all':
         echo json_encode([
             'state'     => readState(),
-            'exercises' => readExercises(),
+            'exercises' => readAllExercises(),
         ]);
         break;
 
     // ── Punteggi ─────────────────────────────────────────────────────────
-
     case 'update_score':
         requireAuth();
-        $s   = readState();
-        $idx = (int)($_POST['team'] ?? 0);
-        $d   = (int)($_POST['delta'] ?? 0);
-        if (isset($s['teams'][$idx]))
-            $s['teams'][$idx]['score'] = max(0, $s['teams'][$idx]['score'] + $d);
-        writeState($s);
-        echo json_encode(['ok' => true]);
+        $s   = readState(); $idx = (int)($_POST['team'] ?? 0); $d = (int)($_POST['delta'] ?? 0);
+        if (isset($s['teams'][$idx])) $s['teams'][$idx]['score'] = max(0, $s['teams'][$idx]['score'] + $d);
+        writeState($s); echo json_encode(['ok' => true]);
         break;
 
     case 'set_score':
         requireAuth();
-        $s   = readState();
-        $idx = (int)($_POST['team'] ?? 0);
-        if (isset($s['teams'][$idx]))
-            $s['teams'][$idx]['score'] = max(0, (int)($_POST['score'] ?? 0));
-        writeState($s);
-        echo json_encode(['ok' => true]);
+        $s   = readState(); $idx = (int)($_POST['team'] ?? 0);
+        if (isset($s['teams'][$idx])) $s['teams'][$idx]['score'] = max(0, (int)($_POST['score'] ?? 0));
+        writeState($s); echo json_encode(['ok' => true]);
         break;
 
     case 'reset_scores':
         requireAuth();
-        $s = readState();
-        foreach ($s['teams'] as &$t) $t['score'] = 0;
-        writeState($s);
-        echo json_encode(['ok' => true]);
+        $s = readState(); foreach ($s['teams'] as &$t) $t['score'] = 0;
+        writeState($s); echo json_encode(['ok' => true]);
         break;
 
     // ── Squadre ──────────────────────────────────────────────────────────
-
     case 'add_team':
         requireAuth();
         $s = readState();
@@ -236,185 +244,220 @@ switch ($action) {
         $name  = htmlspecialchars(trim($_POST['name'] ?? 'Squadra'));
         $color = preg_match('/^#[0-9a-fA-F]{6}$/', $_POST['color'] ?? '') ? $_POST['color'] : '#aaaaaa';
         $s['teams'][] = ['name' => $name, 'color' => $color, 'score' => 0];
-        writeState($s);
-        echo json_encode(['ok' => true]);
+        writeState($s); echo json_encode(['ok' => true]);
         break;
 
     case 'edit_team':
         requireAuth();
-        $s   = readState();
-        $idx = (int)($_POST['team'] ?? 0);
+        $s = readState(); $idx = (int)($_POST['team'] ?? 0);
         if (isset($s['teams'][$idx])) {
-            if (isset($_POST['name']))
-                $s['teams'][$idx]['name'] = htmlspecialchars(trim($_POST['name']));
-            if (preg_match('/^#[0-9a-fA-F]{6}$/', $_POST['color'] ?? ''))
-                $s['teams'][$idx]['color'] = $_POST['color'];
+            if (isset($_POST['name']))  $s['teams'][$idx]['name']  = htmlspecialchars(trim($_POST['name']));
+            if (preg_match('/^#[0-9a-fA-F]{6}$/', $_POST['color'] ?? '')) $s['teams'][$idx]['color'] = $_POST['color'];
         }
-        writeState($s);
-        echo json_encode(['ok' => true]);
+        writeState($s); echo json_encode(['ok' => true]);
         break;
 
     case 'delete_team':
         requireAuth();
-        $s   = readState();
-        $idx = (int)($_POST['team'] ?? -1);
+        $s = readState(); $idx = (int)($_POST['team'] ?? -1);
         if ($idx >= 0 && count($s['teams']) > 1) array_splice($s['teams'], $idx, 1);
-        writeState($s);
-        echo json_encode(['ok' => true]);
+        writeState($s); echo json_encode(['ok' => true]);
         break;
 
     // ── Annuncio ─────────────────────────────────────────────────────────
-
     case 'set_announcement':
         requireAuth();
-        $s = readState();
-        $s['announcement'] = htmlspecialchars(trim($_POST['text'] ?? ''));
-        writeState($s);
-        echo json_encode(['ok' => true]);
+        $s = readState(); $s['announcement'] = htmlspecialchars(trim($_POST['text'] ?? ''));
+        writeState($s); echo json_encode(['ok' => true]);
         break;
 
-    // ── Controllo esercizi (unlock/timer/soluzione) ───────────────────────
-
+    // ── Stato esercizi (unlock / timer / soluzione) ───────────────────────
     case 'toggle_unlock':
         requireAuth();
-        $ex  = readExercises();
         $id  = $_POST['id'] ?? '';
-        foreach ($ex as &$e) {
-            if ($e['id'] === $id) { $e['unlocked'] = !$e['unlocked']; break; }
+        $all = readAllExercises();
+        foreach ($all as $e) {
+            if ($e['id'] === $id) { updateExerciseState($id, ['unlocked' => !$e['unlocked']]); break; }
         }
-        writeExercises($ex);
         echo json_encode(['ok' => true]);
         break;
 
     case 'start_timer':
         requireAuth();
-        $ex  = readExercises();
         $id  = $_POST['id'] ?? '';
-        foreach ($ex as &$e) {
-            if ($e['id'] === $id) { $e['timer_end'] = time() + (int)$e['duration']; break; }
+        $all = readAllExercises();
+        foreach ($all as $e) {
+            if ($e['id'] === $id) { updateExerciseState($id, ['timer_end' => time() + (int)$e['duration']]); break; }
         }
-        writeExercises($ex);
         echo json_encode(['ok' => true]);
         break;
 
     case 'stop_timer':
         requireAuth();
-        $ex  = readExercises();
-        $id  = $_POST['id'] ?? '';
-        foreach ($ex as &$e) {
-            if ($e['id'] === $id) { $e['timer_end'] = null; break; }
-        }
-        writeExercises($ex);
+        updateExerciseState($_POST['id'] ?? '', ['timer_end' => null]);
         echo json_encode(['ok' => true]);
         break;
 
     case 'toggle_solution':
         requireAuth();
-        $ex  = readExercises();
         $id  = $_POST['id'] ?? '';
-        foreach ($ex as &$e) {
-            if ($e['id'] === $id) { $e['solution_visible'] = !$e['solution_visible']; break; }
+        $all = readAllExercises();
+        foreach ($all as $e) {
+            if ($e['id'] === $id) { updateExerciseState($id, ['solution_visible' => !$e['solution_visible']]); break; }
         }
-        writeExercises($ex);
         echo json_encode(['ok' => true]);
         break;
 
     // ── CRUD esercizi ─────────────────────────────────────────────────────
-
     case 'add_exercise':
         requireAuth();
-        $ex = readExercises();
-        $tasks  = json_decode($_POST['tasks']  ?? '[]', true) ?: [];
-        $links  = json_decode($_POST['links']  ?? '[]', true) ?: [];
-        $blocks = json_decode($_POST['blocks'] ?? '[]', true) ?: [];
-        $new = [
-            'id'               => newId(),
-            'title'            => htmlspecialchars(trim($_POST['title']       ?? 'Nuovo Esercizio')),
-            'points'           => max(0, (int)($_POST['points']    ?? 100)),
-            'duration'         => max(60, (int)($_POST['duration'] ?? 900)),
-            'difficulty'       => in_array($_POST['difficulty']??'', ['easy','medium','hard','boss']) ? $_POST['difficulty'] : 'easy',
-            'theory'           => trim($_POST['theory']            ?? ''),
-            'description'      => trim($_POST['description']       ?? ''),
-            'tasks'            => array_values(array_filter(array_map('trim', $tasks))),
-            'code_blocks'      => $blocks,
-            'links'            => $links,
-            'solution_code'    => trim($_POST['solution_code']     ?? ''),
-            'solution_note'    => trim($_POST['solution_note']     ?? ''),
-            'unlocked'         => false,
-            'timer_end'        => null,
-            'solution_visible' => false,
-        ];
-        $ex[] = $new;
-        writeExercises($ex);
+        $classe     = in_array($_POST['classe'] ?? '', CLASSI) ? $_POST['classe'] : 'classe5';
+        $linguaggio = json_decode($_POST['linguaggio'] ?? '[]', true) ?: [];
+        $tasks      = json_decode($_POST['tasks']      ?? '[]', true) ?: [];
+        $links      = json_decode($_POST['links']      ?? '[]', true) ?: [];
+        $blocks     = json_decode($_POST['blocks']     ?? '[]', true) ?: [];
+        $new = normalizeExercise([
+            'id'            => newId(),
+            'title'         => htmlspecialchars(trim($_POST['title']       ?? 'Nuovo Esercizio')),
+            'classe'        => $classe,
+            'linguaggio'    => $linguaggio,
+            'points'        => (int)($_POST['points']       ?? 100),
+            'duration'      => max(60, (int)($_POST['duration'] ?? 900)),
+            'difficulty'    => $_POST['difficulty']  ?? 'easy',
+            'theory'        => trim($_POST['theory']         ?? ''),
+            'description'   => trim($_POST['description']    ?? ''),
+            'tasks'         => array_values(array_filter(array_map('trim', $tasks))),
+            'code_blocks'   => $blocks,
+            'links'         => $links,
+            'solution_code' => trim($_POST['solution_code']  ?? ''),
+            'solution_note' => trim($_POST['solution_note']  ?? ''),
+            'source_file'   => $classe . '/exercises.json',
+        ]);
+        saveExercise($new);
         echo json_encode(['ok' => true, 'id' => $new['id']]);
         break;
 
     case 'edit_exercise':
         requireAuth();
-        $ex  = readExercises();
-        $id  = $_POST['id'] ?? '';
-        $tasks  = json_decode($_POST['tasks']  ?? '[]', true) ?: [];
-        $links  = json_decode($_POST['links']  ?? '[]', true) ?: [];
-        $blocks = json_decode($_POST['blocks'] ?? '[]', true) ?: [];
-        foreach ($ex as &$e) {
-            if ($e['id'] !== $id) continue;
-            $e['title']         = htmlspecialchars(trim($_POST['title']       ?? $e['title']));
-            $e['points']        = max(0, (int)($_POST['points']    ?? $e['points']));
-            $e['duration']      = max(60, (int)($_POST['duration'] ?? $e['duration']));
-            $e['difficulty']    = in_array($_POST['difficulty']??'', ['easy','medium','hard','boss']) ? $_POST['difficulty'] : $e['difficulty'];
-            $e['theory']        = trim($_POST['theory']       ?? $e['theory']);
-            $e['description']   = trim($_POST['description']  ?? $e['description']);
-            $e['tasks']         = array_values(array_filter(array_map('trim', $tasks)));
-            $e['code_blocks']   = $blocks;
-            $e['links']         = $links;
-            $e['solution_code'] = trim($_POST['solution_code'] ?? $e['solution_code']);
-            $e['solution_note'] = trim($_POST['solution_note'] ?? $e['solution_note']);
-            break;
+        $id      = $_POST['id'] ?? '';
+        $all     = readAllExercises();
+        $existing = null;
+        foreach ($all as $e) { if ($e['id'] === $id) { $existing = $e; break; } }
+        if (!$existing) { echo json_encode(['ok' => false, 'error' => 'Not found']); break; }
+
+        $linguaggio = json_decode($_POST['linguaggio'] ?? '[]', true) ?: [];
+        $tasks      = json_decode($_POST['tasks']      ?? '[]', true) ?: [];
+        $links      = json_decode($_POST['links']      ?? '[]', true) ?: [];
+        $blocks     = json_decode($_POST['blocks']     ?? '[]', true) ?: [];
+        $classe     = in_array($_POST['classe'] ?? '', CLASSI) ? $_POST['classe'] : $existing['classe'];
+
+        // Se la classe cambia, elimina dal file vecchio e salva nel nuovo
+        if ($classe !== $existing['classe']) {
+            deleteExerciseFromFile($id);
+            $existing['source_file'] = $classe . '/exercises.json';
         }
-        writeExercises($ex);
+
+        $updated = array_merge($existing, [
+            'title'         => htmlspecialchars(trim($_POST['title']       ?? $existing['title'])),
+            'classe'        => $classe,
+            'linguaggio'    => $linguaggio,
+            'points'        => (int)($_POST['points']       ?? $existing['points']),
+            'duration'      => max(60, (int)($_POST['duration'] ?? $existing['duration'])),
+            'difficulty'    => $_POST['difficulty']   ?? $existing['difficulty'],
+            'theory'        => trim($_POST['theory']         ?? $existing['theory']),
+            'description'   => trim($_POST['description']    ?? $existing['description']),
+            'tasks'         => array_values(array_filter(array_map('trim', $tasks))),
+            'code_blocks'   => $blocks,
+            'links'         => $links,
+            'solution_code' => trim($_POST['solution_code']  ?? $existing['solution_code']),
+            'solution_note' => trim($_POST['solution_note']  ?? $existing['solution_note']),
+        ]);
+        saveExercise($updated);
         echo json_encode(['ok' => true]);
         break;
 
     case 'delete_exercise':
         requireAuth();
-        $ex  = readExercises();
-        $id  = $_POST['id'] ?? '';
-        $ex  = array_values(array_filter($ex, fn($e) => $e['id'] !== $id));
-        writeExercises($ex);
-        echo json_encode(['ok' => true]);
+        $ok = deleteExerciseFromFile($_POST['id'] ?? '');
+        echo json_encode(['ok' => $ok]);
         break;
 
     case 'reorder_exercises':
-        requireAuth();
-        $ids    = json_decode($_POST['order'] ?? '[]', true) ?: [];
-        $ex     = readExercises();
-        $map    = array_column($ex, null, 'id');
-        $sorted = array_values(array_filter(array_map(fn($id) => $map[$id] ?? null, $ids)));
-        writeExercises($sorted);
+        // Il riordino non ha senso su file multipli — ignoriamo silenziosamente
         echo json_encode(['ok' => true]);
         break;
 
-    // ── Reset ─────────────────────────────────────────────────────────────
-
-    case 'reset_exercise_state':
-        // Resetta solo unlock/timer/soluzione di tutti gli esercizi
+    // ── Import JSON ───────────────────────────────────────────────────────
+    case 'import_exercises':
         requireAuth();
-        $ex = readExercises();
-        foreach ($ex as &$e) {
-            $e['unlocked'] = false; $e['timer_end'] = null; $e['solution_visible'] = false;
+        $raw       = $_POST['json'] ?? '';
+        $mode      = $_POST['mode'] ?? 'append';
+        $classe    = in_array($_POST['classe'] ?? '', CLASSI) ? $_POST['classe'] : 'classe5';
+
+        $imported = json_decode($raw, true);
+        if ($imported === null) {
+            http_response_code(400);
+            echo json_encode(['ok' => false, 'error' => 'JSON non valido: ' . json_last_error_msg()]);
+            break;
         }
-        writeExercises($ex);
+        if (isset($imported['id'])) $imported = [$imported];
+        if (!is_array($imported)) {
+            http_response_code(400);
+            echo json_encode(['ok' => false, 'error' => 'Il JSON deve essere un array di esercizi']);
+            break;
+        }
+
+        // Valida campi obbligatori
+        $errors = [];
+        foreach ($imported as $i => $e) {
+            foreach (['id', 'title', 'tasks'] as $field) {
+                if (empty($e[$field])) $errors[] = "Esercizio #$i: '$field' mancante";
+            }
+        }
+        if ($errors) { http_response_code(400); echo json_encode(['ok' => false, 'error' => implode('; ', $errors)]); break; }
+
+        // Forza la classe a quella scelta nell'import e il source_file
+        foreach ($imported as &$e) {
+            $e['classe']      = $classe;
+            $e['source_file'] = $classe . '/import_' . date('Ymd') . '.json';
+        }
+
+        if ($mode === 'replace') {
+            // Svuota tutti i JSON della classe target
+            $dir = EXERCISES_DIR . '/' . $classe;
+            if (is_dir($dir)) foreach (glob($dir . '/*.json') as $f) unlink($f);
+        }
+
+        $existing    = readAllExercises();
+        $existingIds = array_column($existing, 'id');
+        $added = $skipped = 0;
+
+        foreach ($imported as $e) {
+            $norm = normalizeExercise($e);
+            if ($mode === 'append' && in_array($norm['id'], $existingIds)) { $skipped++; continue; }
+            saveExercise($norm);
+            $added++;
+        }
+
+        $total = count(readAllExercises());
+        echo json_encode(['ok' => true, 'imported' => $added, 'skipped' => $skipped, 'total' => $total]);
+        break;
+
+    // ── Reset ─────────────────────────────────────────────────────────────
+    case 'reset_exercise_state':
+        requireAuth();
+        foreach (readAllExercises() as $e) {
+            updateExerciseState($e['id'], ['unlocked' => false, 'timer_end' => null, 'solution_visible' => false]);
+        }
         echo json_encode(['ok' => true]);
         break;
 
     case 'reset_all':
         requireAuth();
         writeState(defaultState());
-        $ex = readExercises();
-        foreach ($ex as &$e) {
-            $e['unlocked'] = false; $e['timer_end'] = null; $e['solution_visible'] = false;
+        foreach (readAllExercises() as $e) {
+            updateExerciseState($e['id'], ['unlocked' => false, 'timer_end' => null, 'solution_visible' => false]);
         }
-        writeExercises($ex);
         echo json_encode(['ok' => true]);
         break;
 

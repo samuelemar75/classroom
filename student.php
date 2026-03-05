@@ -163,7 +163,15 @@ pre{padding:1.2rem;font-family:'JetBrains Mono',monospace;font-size:.79rem;line-
 <script>
 let data = null;
 let countdowns = {};
-const rendered = new Set();
+
+// ── Chiave di confronto leggera: non include timer_end (cambia ogni secondo lato server)
+function stateKey(d) {
+  if (!d) return '';
+  const ex = (d.exercises||[]).map(e => `${e.id}:${e.unlocked?1:0}:${e.solution_visible?1:0}:${e.timer_end||0}`).join('|');
+  const teams = (d.state?.teams||[]).map(t => `${t.name}:${t.score}`).join('|');
+  const ann = d.state?.announcement || '';
+  return ex + '§' + teams + '§' + ann;
+}
 
 async function init() {
   await poll();
@@ -173,11 +181,12 @@ async function init() {
 
 async function poll() {
   try {
-    const r = await fetch('api.php?action=get_all&t=' + Date.now());
+    const r     = await fetch('api.php?action=get_all&t=' + Date.now());
     const fresh = await r.json();
-    const changed = JSON.stringify(fresh) !== JSON.stringify(data);
+    const oldKey = stateKey(data);
+    const newKey = stateKey(fresh);
     data = fresh;
-    if (changed) render();
+    if (oldKey !== newKey) render();
   } catch {}
 }
 
@@ -188,71 +197,177 @@ function render() {
   renderExercises();
 }
 
-// ── Announcement ──────────────────────────────────────────────────────────
+// ── Announcement — aggiorna solo il testo, niente ricostruzione DOM ────────
 function renderAnnouncement() {
   const bar = document.getElementById('annBar');
   const txt = data.state?.announcement || '';
-  bar.textContent = txt ? '📢  ' + txt : '';
-  bar.style.display = txt ? 'block' : 'none';
+  if (bar.dataset.last !== txt) {
+    bar.textContent    = txt ? '📢  ' + txt : '';
+    bar.style.display  = txt ? 'block' : 'none';
+    bar.dataset.last   = txt;
+  }
 }
 
-// ── Score strip ───────────────────────────────────────────────────────────
+// ── Score strip — aggiorna solo se i punteggi sono cambiati ───────────────
 function renderScoreStrip() {
   const teams = data.state?.teams || [];
   const max   = Math.max(...teams.map(t=>t.score), 1);
-  document.getElementById('ssTeams').innerHTML = teams.map(t => `
+  const html  = teams.map(t => `
     <div class="ss-pill">
       <span style="display:inline-block;width:9px;height:9px;border-radius:50%;background:${t.color}"></span>
       <span>${t.name}</span>
       <span class="ss-num" style="color:${t.color}">${t.score}</span>
       ${t.score>0&&t.score===max?'<span>👑</span>':''}
     </div>`).join('');
+  const el = document.getElementById('ssTeams');
+  if (el.dataset.last !== html) { el.innerHTML = el.dataset.last = html; }
 }
 
-// ── Exercises ─────────────────────────────────────────────────────────────
-const DIFF = { easy:'🟢 Facile', medium:'🟡 Medio', hard:'🟣 Difficile', boss:'🔴 Boss' };
+// ── Exercises — differenziale: aggiunge/rimuove/aggiorna solo il necessario
+const DIFF     = { easy:'🟢 Facile', medium:'🟡 Medio', hard:'🟣 Difficile', boss:'🔴 Boss' };
 const DB_CLASS = { easy:'db-easy', medium:'db-medium', hard:'db-hard', boss:'db-boss' };
 
 function renderExercises() {
-  const exs   = data.exercises || [];
-  const main  = document.getElementById('mainContent');
+  const exs      = data.exercises || [];
   const unlocked = exs.filter(e => e.unlocked);
+  const main     = document.getElementById('mainContent');
 
-  // Update hero subtitle
   document.getElementById('heroSub').textContent =
-    unlocked.length ? `${unlocked.length} esercizio${unlocked.length>1?'i':''} aperti` : 'In attesa del professore...';
+    unlocked.length ? `${unlocked.length} esercizi${unlocked.length===1?'o':''} aperti` : 'In attesa del professore...';
 
-  main.innerHTML = '';
-
+  // Nessun esercizio aperto
   if (!unlocked.length) {
-    main.innerHTML = '<div class="locked-ph"><div class="lk-icon">🔒</div><p>In attesa che il professore sblocchi il primo esercizio</p></div>';
+    if (!document.getElementById('empty-ph')) {
+      main.innerHTML = '<div class="locked-ph" id="empty-ph"><div class="lk-icon">🔒</div><p>In attesa che il professore sblocchi il primo esercizio</p></div>';
+    }
     return;
   }
 
+  // Rimuovi placeholder vuoto se c'era
+  const emptyPh = document.getElementById('empty-ph');
+  if (emptyPh) emptyPh.remove();
+
+  // Per ogni esercizio sbloccato: aggiorna o crea la card
   unlocked.forEach(ex => {
-    const card = buildCard(ex);
-    main.appendChild(card);
+    const existing = document.getElementById('card-' + ex.id);
+    if (!existing) {
+      // Nuova card: inserisci prima del placeholder "prossimo bloccato"
+      const lockPh = document.getElementById('next-locked-ph');
+      const card   = buildCard(ex);
+      if (lockPh) main.insertBefore(card, lockPh);
+      else        main.appendChild(card);
+    } else {
+      // Card già presente: aggiorna solo i pezzi dinamici
+      patchCard(existing, ex);
+    }
   });
 
-  // Show "next locked" hint if there are more coming
-  const nextLocked = exs.find(e => !e.unlocked);
-  if (nextLocked) {
-    const ph = document.createElement('div');
-    ph.className = 'locked-ph';
-    ph.innerHTML = '<div class="lk-icon">🔒</div><p>Il prossimo esercizio sarà sbloccato dal professore</p>';
-    main.appendChild(ph);
+  // Rimuovi card di esercizi che non sono più sbloccati
+  main.querySelectorAll('.ex-card').forEach(card => {
+    const id = card.id.replace('card-', '');
+    if (!unlocked.find(e => e.id === id)) card.remove();
+  });
+
+  // Placeholder "prossimo bloccato"
+  const hasMore = exs.some(e => !e.unlocked);
+  let lockPh = document.getElementById('next-locked-ph');
+  if (hasMore && !lockPh) {
+    lockPh = document.createElement('div');
+    lockPh.id        = 'next-locked-ph';
+    lockPh.className = 'locked-ph';
+    lockPh.innerHTML = '<div class="lk-icon">🔒</div><p>Il prossimo esercizio sarà sbloccato dal professore</p>';
+    main.appendChild(lockPh);
+  } else if (!hasMore && lockPh) {
+    lockPh.remove();
   }
 }
 
+// ── Aggiorna i soli elementi dinamici di una card già nel DOM ─────────────
+function patchCard(card, ex) {
+  // Soluzione: appare/scompare senza toccare il resto della card
+  const hasSol  = ex.solution_visible && (ex.solution_code || ex.solution_note);
+  const solEl   = card.querySelector('.sol-panel');
+  const lockEl  = card.querySelector('.sol-locked');
+
+  if (hasSol && !solEl) {
+    // Aggiungi soluzione
+    const body = card.querySelector('.ex-body');
+    if (lockEl) lockEl.remove();
+    const div = document.createElement('div');
+    div.innerHTML = buildSolutionHTML(ex);
+    body.appendChild(div.firstElementChild);
+  } else if (!hasSol && solEl) {
+    // Rimuovi soluzione, aggiungi locked
+    solEl.remove();
+    if (!lockEl) {
+      const body = card.querySelector('.ex-body');
+      const d = document.createElement('div');
+      d.className = 'sol-locked';
+      d.textContent = 'Soluzione non ancora disponibile — in attesa del professore';
+      body.appendChild(d);
+    }
+  }
+
+  // Timer: aggiorna timer_end se cambia (il countdown locale continua da solo)
+  const rem = ex.timer_end ? Math.max(0, ex.timer_end - Math.floor(Date.now()/1000)) : null;
+  const run = rem !== null && rem > 0;
+  const tn  = card.querySelector('.t-num');
+
+  if (ex.timer_end !== null && !card.querySelector('.timer-bar')) {
+    // Timer appena avviato: inserisci la barra dopo l'header
+    const tb  = buildTimerBar(ex, rem, run);
+    const head = card.querySelector('.ex-head');
+    head.insertAdjacentElement('afterend', tb);
+    if (run) startCountdown(ex.id, rem, ex.duration);
+  } else if (ex.timer_end === null && card.querySelector('.timer-bar')) {
+    // Timer fermato
+    card.querySelector('.timer-bar').remove();
+    if (countdowns[ex.id]) { clearInterval(countdowns[ex.id]); delete countdowns[ex.id]; }
+  } else if (run && !countdowns[ex.id] && tn) {
+    // Timer in corso ma countdown locale non attivo (es. dopo un reload)
+    startCountdown(ex.id, rem, ex.duration);
+  }
+}
+
+// ── Timer bar element ─────────────────────────────────────────────────────
+function buildTimerBar(ex, rem, run) {
+  const pct = run && ex.duration ? (rem / ex.duration * 100) : 0;
+  const cls = !run||pct<=15 ? 'crit' : pct<=35 ? 'warn' : '';
+  const tb  = document.createElement('div');
+  tb.className = 'timer-bar';
+  tb.innerHTML = `
+    <div><div class="t-lbl">Tempo rimasto</div>
+    <div class="t-num ${cls}" id="tn-${ex.id}">${run ? fmt(rem) : 'TIME!'}</div></div>
+    <div class="t-track"><div class="t-fill ${cls}" id="tf-${ex.id}" style="width:${pct}%"></div></div>`;
+  return tb;
+}
+
+// ── Solution HTML ─────────────────────────────────────────────────────────
+function buildSolutionHTML(ex) {
+  return `<div class="sol-panel">
+    <div class="sol-head">Soluzione</div>
+    <div class="sol-body">
+      ${ex.solution_code ? `<div class="code-wrap">
+        <div class="code-top">
+          <div class="code-dots"><span class="cd1"></span><span class="cd2"></span><span class="cd3"></span></div>
+          <div class="code-fname">soluzione</div>
+        </div>
+        <pre>${escHtml(ex.solution_code)}</pre>
+      </div>` : ''}
+      ${ex.solution_note ? `<div class="sol-note">💡 ${ex.solution_note}</div>` : ''}
+    </div>
+  </div>`;
+}
+
+// ── Costruisce una card da zero (solo per nuovi esercizi) ─────────────────
 function buildCard(ex) {
+  const rem  = ex.timer_end ? Math.max(0, ex.timer_end - Math.floor(Date.now()/1000)) : null;
+  const run  = rem !== null && rem > 0;
   const card = document.createElement('div');
   card.className = 'ex-card';
   card.id = 'card-' + ex.id;
 
-  const rem = ex.timer_end ? Math.max(0, ex.timer_end - Math.floor(Date.now()/1000)) : null;
-  const run = rem !== null && rem > 0;
-
-  // Header
+  // Header (statico per tutta la vita della card)
   const head = document.createElement('div');
   head.className = 'ex-head';
   head.innerHTML = `
@@ -261,7 +376,7 @@ function buildCard(ex) {
     <span class="pts-badge">🏆 ${ex.points} pts</span>`;
   card.appendChild(head);
 
-  // Class + language badges (if present)
+  // Badge classe + linguaggi (statici)
   if (ex.classe || (ex.linguaggio && ex.linguaggio.length)) {
     const meta = document.createElement('div');
     meta.className = 'ex-meta-badges';
@@ -272,79 +387,48 @@ function buildCard(ex) {
     card.appendChild(meta);
   }
 
-  // Timer bar (only if timer was ever started)
+  // Timer bar (dinamica — esiste solo se il timer è stato avviato)
   if (ex.timer_end !== null) {
-    const tb = document.createElement('div');
-    tb.className = 'timer-bar';
-    const pct = run ? (rem / ex.duration * 100) : 0;
-    tb.innerHTML = `
-      <div><div class="t-lbl">Tempo rimasto</div>
-      <div class="t-num ${!run||pct<=15?'crit':pct<=35?'warn':''}" id="tn-${ex.id}">${run?fmt(rem):'TIME!'}</div></div>
-      <div class="t-track"><div class="t-fill ${!run||pct<=15?'crit':pct<=35?'warn':''}" id="tf-${ex.id}" style="width:${pct}%"></div></div>`;
-    card.appendChild(tb);
+    card.appendChild(buildTimerBar(ex, rem, run));
     if (run) startCountdown(ex.id, rem, ex.duration);
   }
 
-  // Body
+  // Body (statico: teoria, descrizione, task, codice, link)
   const body = document.createElement('div');
   body.className = 'ex-body';
 
-  // Theory
-  if (ex.theory) {
+  if (ex.theory)
     body.innerHTML += `<div class="theory"><div class="theory-lbl">Teoria Flash</div><div class="theory-body">${ex.theory}</div></div>`;
-  }
 
-  // Description
-  if (ex.description) {
+  if (ex.description)
     body.innerHTML += `<div class="desc">${ex.description}</div>`;
-  }
 
-  // Tasks
-  if (ex.tasks?.length) {
-    body.innerHTML += `<div class="task-box">
-      <div class="task-lbl">🎯 COSA DEVI FARE</div>
-      <ul class="task-list">${ex.tasks.map(t=>`<li>${t}</li>`).join('')}</ul>
-    </div>`;
-  }
+  if (ex.tasks?.length)
+    body.innerHTML += `<div class="task-box"><div class="task-lbl">🎯 COSA DEVI FARE</div>
+      <ul class="task-list">${ex.tasks.map(t=>`<li>${t}</li>`).join('')}</ul></div>`;
 
-  // Code blocks
-  (ex.code_blocks || []).forEach(b => {
+  (ex.code_blocks||[]).forEach(b => {
     if (!b.code) return;
     body.innerHTML += `<div class="code-wrap">
       <div class="code-top">
         <div class="code-dots"><span class="cd1"></span><span class="cd2"></span><span class="cd3"></span></div>
-        <div class="code-fname">${escHtml(b.filename || 'codice')}</div>
+        <div class="code-fname">${escHtml(b.filename||'codice')}</div>
       </div>
-      <pre>${escHtml(b.code)}</pre>
-    </div>`;
+      <pre>${escHtml(b.code)}</pre></div>`;
   });
 
-  // Links
-  if (ex.links?.length) {
-    const linksHtml = ex.links
-      .filter(l => l.url)
-      .map(l => `<a class="link-pill" href="${escHtml(l.url)}" target="_blank" rel="noopener">&nbsp;${escHtml(l.label||l.url)}</a>`)
-      .join('');
-    if (linksHtml) body.innerHTML += `<div class="links-box">${linksHtml}</div>`;
-  }
+  const linksHtml = (ex.links||[]).filter(l=>l.url)
+    .map(l=>`<a class="link-pill" href="${escHtml(l.url)}" target="_blank" rel="noopener">&nbsp;${escHtml(l.label||l.url)}</a>`).join('');
+  if (linksHtml) body.innerHTML += `<div class="links-box">${linksHtml}</div>`;
 
-  // Solution
+  // Soluzione (dinamica — cambia quando il teacher la sblocca)
   if (ex.solution_visible && (ex.solution_code || ex.solution_note)) {
-    body.innerHTML += `<div class="sol-panel">
-      <div class="sol-head">Soluzione</div>
-      <div class="sol-body">
-        ${ex.solution_code ? `<div class="code-wrap">
-          <div class="code-top">
-            <div class="code-dots"><span class="cd1"></span><span class="cd2"></span><span class="cd3"></span></div>
-            <div class="code-fname">soluzione</div>
-          </div>
-          <pre>${escHtml(ex.solution_code)}</pre>
-        </div>` : ''}
-        ${ex.solution_note ? `<div class="sol-note">💡 ${ex.solution_note}</div>` : ''}
-      </div>
-    </div>`;
-  } else if (!ex.solution_visible) {
-    body.innerHTML += `<div class="sol-locked">Soluzione non ancora disponibile — in attesa del professore</div>`;
+    body.innerHTML += buildSolutionHTML(ex);
+  } else {
+    const d = document.createElement('div');
+    d.className = 'sol-locked';
+    d.textContent = 'Soluzione non ancora disponibile — in attesa del professore';
+    body.appendChild(d);
   }
 
   card.appendChild(body);

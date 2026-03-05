@@ -1,172 +1,172 @@
 [
-  {
-    "id": "ex_biblio_01",
-    "title": "BiblioTrack #1 — Il Catalogo",
-    "points": 100,
-    "duration": 1200,
-    "difficulty": "easy",
-    "theory": "Per connettersi a MySQL con PHP si usa <code>mysqli_connect($host, $user, $pass, $db)</code>. Se la connessione fallisce, <code>mysqli_connect_error()</code> restituisce il messaggio di errore. Per eseguire una query si usa <code>mysqli_query($conn, $sql)</code> — restituisce <code>false</code> in caso di errore. Per leggere i risultati riga per riga si usa <code>mysqli_fetch_assoc()</code> dentro un ciclo <code>while</code>: ogni chiamata restituisce la riga successiva come array associativo, e <code>false</code> quando finisce.",
-    "description": "Prima parte di <strong>BiblioTrack</strong>, un sistema per gestire i libri letti e da leggere. In questo livello crei la base: il database, il file di connessione, il form per aggiungere libri e la tabella che li mostra tutti.",
-    "tasks": [
-      "Crea il database <code>bibliotrack</code> e la tabella <code>libri</code> con i campi: <code>id</code> INT AUTO_INCREMENT PRIMARY KEY, <code>titolo</code> VARCHAR(200), <code>autore</code> VARCHAR(100), <code>anno</code> INT, <code>stato</code> ENUM('da leggere','in lettura','letto')",
-      "Crea <code>db.php</code> con la connessione mysqli e includilo nelle altre pagine con <code>require 'db.php'</code>",
-      "Crea <code>index.php</code> con un form (POST su se stesso) con i campi: titolo, autore, anno (number), stato (select con le 3 opzioni)",
-      "Se il form è stato inviato (<code>$_SERVER['REQUEST_METHOD'] === 'POST'</code>), esegui la INSERT e mostra un messaggio di conferma o errore",
-      "Sotto il form, mostra tutti i libri in una tabella HTML con SELECT * ORDER BY titolo — usa un ciclo <code>while</code> con <code>mysqli_fetch_assoc()</code>",
-      "<strong>Bonus (+20pt):</strong> usa <code>mysqli_num_rows()</code> per mostrare quanti libri ci sono in totale sopra la tabella"
-    ],
-    "code_blocks": [
-      {
-        "filename": "struttura tabella SQL",
-        "language": "sql",
-        "code": "CREATE DATABASE bibliotrack;\nUSE bibliotrack;\n\nCREATE TABLE libri (\n    id     INT AUTO_INCREMENT PRIMARY KEY,\n    titolo VARCHAR(200) NOT NULL,\n    autore VARCHAR(100) NOT NULL,\n    anno   INT,\n    stato  ENUM('da leggere', 'in lettura', 'letto') DEFAULT 'da leggere'\n);"
-      },
-      {
-        "filename": "db.php — struttura suggerita",
-        "language": "php",
-        "code": "<?php\n$conn = mysqli_connect('localhost', 'root', '', 'bibliotrack');\n\nif (!$conn) {\n    die('Connessione fallita: ' . mysqli_connect_error());\n}\n?>"
-      }
-    ],
-    "links": [
-      {
-        "label": "PHP: mysqli_connect()",
-        "url": "https://www.php.net/manual/it/function.mysqli-connect.php"
-      },
-      {
-        "label": "PHP: mysqli_query()",
-        "url": "https://www.php.net/manual/it/function.mysqli-query.php"
-      },
-      {
-        "label": "PHP: mysqli_fetch_assoc()",
-        "url": "https://www.php.net/manual/it/function.mysqli-fetch-assoc.php"
-      }
-    ],
-    "solution_code": "<!-- ===== db.php ===== -->\n<?php\n$conn = mysqli_connect('localhost', 'root', '', 'bibliotrack');\n\nif (!$conn) {\n    die('Connessione fallita: ' . mysqli_connect_error());\n}\n?>\n\n\n<!-- ===== index.php ===== -->\n<?php\nrequire 'db.php';\n\n$messaggio = '';\n\nif ($_SERVER['REQUEST_METHOD'] === 'POST') {\n    $titolo = mysqli_real_escape_string($conn, $_POST['titolo']);\n    $autore = mysqli_real_escape_string($conn, $_POST['autore']);\n    $anno   = (int)$_POST['anno'];\n    $stato  = mysqli_real_escape_string($conn, $_POST['stato']);\n\n    $sql = \"INSERT INTO libri (titolo, autore, anno, stato)\n            VALUES ('$titolo', '$autore', $anno, '$stato')\";\n\n    if (mysqli_query($conn, $sql)) {\n        $messaggio = 'Libro aggiunto con successo!';\n    } else {\n        $messaggio = 'Errore: ' . mysqli_error($conn);\n    }\n}\n\n$risultato = mysqli_query($conn, 'SELECT * FROM libri ORDER BY titolo');\n$totale    = mysqli_num_rows($risultato);\n?>\n<!DOCTYPE html>\n<html lang=\"it\">\n<head>\n    <meta charset=\"UTF-8\">\n    <title>BiblioTrack</title>\n</head>\n<body>\n\n<h1>📚 BiblioTrack</h1>\n\n<?php if ($messaggio !== ''): ?>\n    <p><strong><?= $messaggio ?></strong></p>\n<?php endif; ?>\n\n<h2>Aggiungi un libro</h2>\n<form method=\"POST\" action=\"\">\n    <label>Titolo: <input type=\"text\" name=\"titolo\" required></label><br><br>\n    <label>Autore: <input type=\"text\" name=\"autore\" required></label><br><br>\n    <label>Anno:   <input type=\"number\" name=\"anno\" min=\"1000\" max=\"2099\"></label><br><br>\n    <label>Stato:\n        <select name=\"stato\">\n            <option value=\"da leggere\">Da leggere</option>\n            <option value=\"in lettura\">In lettura</option>\n            <option value=\"letto\">Letto</option>\n        </select>\n    </label><br><br>\n    <button type=\"submit\">Aggiungi</button>\n</form>\n\n<h2>Catalogo (<?= $totale ?> libri)</h2>\n<table border=\"1\">\n    <tr>\n        <th>Titolo</th>\n        <th>Autore</th>\n        <th>Anno</th>\n        <th>Stato</th>\n    </tr>\n    <?php while ($riga = mysqli_fetch_assoc($risultato)): ?>\n    <tr>\n        <td><?= htmlspecialchars($riga['titolo']) ?></td>\n        <td><?= htmlspecialchars($riga['autore']) ?></td>\n        <td><?= $riga['anno'] ?></td>\n        <td><?= $riga['stato'] ?></td>\n    </tr>\n    <?php endwhile; ?>\n</table>\n\n</body>\n</html>",
-    "solution_note": "db.php viene incluso con require in ogni pagina — se la connessione fallisce die() blocca tutto e mostra l'errore. mysqli_real_escape_string() sfugge i caratteri pericolosi nelle stringhe prima di inserirle nella query. Per i numeri interi invece basta il cast (int) — non si possono iniettare caratteri in un intero. Il ciclo while con mysqli_fetch_assoc() è il pattern standard: legge una riga alla volta finché non finiscono.",
-    "unlocked": false,
-    "timer_end": null,
-    "solution_visible": false,
-    "classe": "classe5",
-    "linguaggio": [
-      "PHP",
-      "SQL"
-    ]
-  },
-  {
-    "id": "ex_biblio_02",
-    "title": "BiblioTrack #2 — Elimina e Filtra",
-    "points": 150,
-    "duration": 1800,
-    "difficulty": "medium",
-    "theory": "Per eliminare un record si usa <code>DELETE FROM tabella WHERE id = X</code>. L'id arriva tipicamente dall'URL come parametro GET (es. <code>?id=3</code>) — prima di usarlo in una query va sempre convertito con <code>(int)</code> per evitare SQL injection. Dopo una DELETE, <code>mysqli_affected_rows($conn)</code> restituisce quante righe sono state eliminate: se è 0 significa che l'id non esisteva. Per filtrare i risultati si costruisce la query in modo dinamico: si parte da una stringa base e si aggiungono condizioni <code>WHERE</code> solo se i filtri sono stati inviati.",
-    "description": "Seconda parte di <strong>BiblioTrack</strong>. Partendo dal codice del livello 1, aggiungi la possibilità di eliminare i libri dalla tabella e di filtrare il catalogo per stato o autore.",
-    "tasks": [
-      "Nella tabella HTML di <code>index.php</code>, aggiungi una colonna <strong>Azioni</strong> con un link <code>&lt;a href=\"?elimina=1&amp;id=X\"&gt;Elimina&lt;/a&gt;</code> per ogni riga",
-      "All'inizio di <code>index.php</code>, controlla con <code>isset($_GET['elimina'])</code>: se presente, esegui <code>DELETE FROM libri WHERE id = (int)$_GET['id']</code>",
-      "Usa <code>mysqli_affected_rows($conn)</code> per mostrare 'Libro eliminato' oppure 'ID non trovato'",
-      "Aggiungi sopra la tabella un form GET con: una select <strong>stato</strong> (vuota = tutti) e un input testo <strong>autore</strong>",
-      "Costruisci la query SELECT in modo dinamico: se i filtri sono presenti aggiunge le condizioni WHERE, altrimenti seleziona tutto. Usa <code>mysqli_real_escape_string()</code> sul campo autore e <code>LIKE '%...%'</code> per la ricerca parziale",
-      "Mostra quanti libri ha trovato il filtro con <code>mysqli_num_rows()</code>",
-      "<strong>Bonus (+25pt):</strong> aggiungi una select per ordinare per titolo o per anno (ASC/DESC) passando il valore con GET e costruendo la clausola ORDER BY dinamicamente"
-    ],
-    "code_blocks": [
-      {
-        "filename": "pattern DELETE con GET",
-        "language": "php",
-        "code": "if (isset($_GET['elimina'])) {\n    $id  = (int)$_GET['id'];   // cast — protezione da injection\n    $sql = \"DELETE FROM libri WHERE id = $id\";\n    mysqli_query($conn, $sql);\n\n    if (mysqli_affected_rows($conn) > 0) {\n        $messaggio = 'Libro eliminato.';\n    } else {\n        $messaggio = 'Libro non trovato.';\n    }\n}"
-      },
-      {
-        "filename": "pattern WHERE dinamico",
-        "language": "php",
-        "code": "// Si costruisce la query aggiungendo condizioni solo se servono\n$sql        = 'SELECT * FROM libri';\n$condizioni = [];\n\nif (!empty($_GET['stato'])) {\n    $stato        = mysqli_real_escape_string($conn, $_GET['stato']);\n    $condizioni[] = \"stato = '$stato'\";\n}\n\nif (!empty($_GET['autore'])) {\n    $autore       = mysqli_real_escape_string($conn, $_GET['autore']);\n    $condizioni[] = \"autore LIKE '%$autore%'\";\n}\n\nif (count($condizioni) > 0) {\n    $sql .= ' WHERE ' . implode(' AND ', $condizioni);\n}\n\n$sql .= ' ORDER BY titolo';"
-      }
-    ],
-    "links": [
-      {
-        "label": "PHP: mysqli_affected_rows()",
-        "url": "https://www.php.net/manual/it/function.mysqli-affected-rows.php"
-      },
-      {
-        "label": "SQL: DELETE",
-        "url": "https://www.w3schools.com/sql/sql_delete.asp"
-      },
-      {
-        "label": "SQL: LIKE",
-        "url": "https://www.w3schools.com/sql/sql_like.asp"
-      }
-    ],
-    "solution_code": "<!-- ===== index.php (versione completa livello 2) ===== -->\n<?php\nrequire 'db.php';\n\n$messaggio = '';\n\n// --- ELIMINA ---\nif (isset($_GET['elimina'])) {\n    $id  = (int)$_GET['id'];\n    $sql = \"DELETE FROM libri WHERE id = $id\";\n    mysqli_query($conn, $sql);\n\n    if (mysqli_affected_rows($conn) > 0) {\n        $messaggio = 'Libro eliminato.';\n    } else {\n        $messaggio = 'ID non trovato.';\n    }\n}\n\n// --- INSERIMENTO ---\nif ($_SERVER['REQUEST_METHOD'] === 'POST') {\n    $titolo = mysqli_real_escape_string($conn, $_POST['titolo']);\n    $autore = mysqli_real_escape_string($conn, $_POST['autore']);\n    $anno   = (int)$_POST['anno'];\n    $stato  = mysqli_real_escape_string($conn, $_POST['stato']);\n\n    $sql = \"INSERT INTO libri (titolo, autore, anno, stato)\n            VALUES ('$titolo', '$autore', $anno, '$stato')\";\n\n    if (mysqli_query($conn, $sql)) {\n        $messaggio = 'Libro aggiunto!';\n    } else {\n        $messaggio = 'Errore: ' . mysqli_error($conn);\n    }\n}\n\n// --- FILTRO E RICERCA ---\n$sql        = 'SELECT * FROM libri';\n$condizioni = [];\n\nif (!empty($_GET['stato'])) {\n    $stato_f      = mysqli_real_escape_string($conn, $_GET['stato']);\n    $condizioni[] = \"stato = '$stato_f'\";\n}\n\nif (!empty($_GET['autore'])) {\n    $autore_f     = mysqli_real_escape_string($conn, $_GET['autore']);\n    $condizioni[] = \"autore LIKE '%$autore_f%'\";\n}\n\nif (count($condizioni) > 0) {\n    $sql .= ' WHERE ' . implode(' AND ', $condizioni);\n}\n\n// Bonus: ordinamento dinamico\n$ordina = $_GET['ordina'] ?? 'titolo';\n$verso  = $_GET['verso']  ?? 'ASC';\n$campi_validi  = ['titolo', 'anno'];\n$versi_validi  = ['ASC', 'DESC'];\nif (!in_array($ordina, $campi_validi)) $ordina = 'titolo';\nif (!in_array($verso,  $versi_validi)) $verso  = 'ASC';\n$sql .= \" ORDER BY $ordina $verso\";\n\n$risultato = mysqli_query($conn, $sql);\n$trovati   = mysqli_num_rows($risultato);\n?>\n<!DOCTYPE html>\n<html lang=\"it\">\n<head>\n    <meta charset=\"UTF-8\">\n    <title>BiblioTrack</title>\n</head>\n<body>\n\n<h1>📚 BiblioTrack</h1>\n\n<?php if ($messaggio !== ''): ?>\n    <p><strong><?= $messaggio ?></strong></p>\n<?php endif; ?>\n\n<h2>Aggiungi un libro</h2>\n<form method=\"POST\" action=\"\">\n    <label>Titolo: <input type=\"text\" name=\"titolo\" required></label><br><br>\n    <label>Autore: <input type=\"text\" name=\"autore\" required></label><br><br>\n    <label>Anno:   <input type=\"number\" name=\"anno\" min=\"1000\" max=\"2099\"></label><br><br>\n    <label>Stato:\n        <select name=\"stato\">\n            <option value=\"da leggere\">Da leggere</option>\n            <option value=\"in lettura\">In lettura</option>\n            <option value=\"letto\">Letto</option>\n        </select>\n    </label><br><br>\n    <button type=\"submit\">Aggiungi</button>\n</form>\n\n<h2>Cerca nel catalogo</h2>\n<form method=\"GET\" action=\"\">\n    <label>Stato:\n        <select name=\"stato\">\n            <option value=\"\">Tutti</option>\n            <option value=\"da leggere\">Da leggere</option>\n            <option value=\"in lettura\">In lettura</option>\n            <option value=\"letto\">Letto</option>\n        </select>\n    </label>\n    <label>Autore: <input type=\"text\" name=\"autore\" value=\"<?= htmlspecialchars($_GET['autore'] ?? '') ?>\"></label>\n    <label>Ordina per:\n        <select name=\"ordina\">\n            <option value=\"titolo\">Titolo</option>\n            <option value=\"anno\">Anno</option>\n        </select>\n    </label>\n    <select name=\"verso\">\n        <option value=\"ASC\">Crescente</option>\n        <option value=\"DESC\">Decrescente</option>\n    </select>\n    <button type=\"submit\">Filtra</button>\n</form>\n\n<h2>Catalogo (<?= $trovati ?> libri)</h2>\n<table border=\"1\">\n    <tr>\n        <th>Titolo</th>\n        <th>Autore</th>\n        <th>Anno</th>\n        <th>Stato</th>\n        <th>Azioni</th>\n    </tr>\n    <?php while ($riga = mysqli_fetch_assoc($risultato)): ?>\n    <tr>\n        <td><?= htmlspecialchars($riga['titolo']) ?></td>\n        <td><?= htmlspecialchars($riga['autore']) ?></td>\n        <td><?= $riga['anno'] ?></td>\n        <td><?= $riga['stato'] ?></td>\n        <td>\n            <a href=\"?elimina=1&id=<?= $riga['id'] ?>\" onclick=\"return confirm('Eliminare questo libro?')\">\n                Elimina\n            </a>\n        </td>\n    </tr>\n    <?php endwhile; ?>\n</table>\n\n</body>\n</html>",
-    "solution_note": "La DELETE usa (int) per il cast dell'id: un intero non può contenere SQL injection, è la protezione più semplice ed efficace per valori numerici. Il WHERE dinamico si costruisce con un array $condizioni: si aggiunge ogni condizione solo se il campo del filtro non è vuoto, poi si unisce tutto con implode(' AND ', ...). Per il bonus, i valori di ORDER BY non possono usare mysqli_real_escape_string perché non sono stringhe nella query — si usa in_array() per validarli contro una whitelist di valori ammessi.",
-    "unlocked": false,
-    "timer_end": null,
-    "solution_visible": false,
-    "classe": "classe5",
-    "linguaggio": [
-      "PHP",
-      "SQL"
-    ]
-  },
-  {
-    "id": "ex_biblio_03",
-    "title": "BiblioTrack #3 — Voti e Statistiche",
-    "points": 250,
-    "duration": 2400,
-    "difficulty": "hard",
-    "theory": "Per modificare un record esistente si usa <code>UPDATE tabella SET campo = valore WHERE id = X</code>. Le funzioni aggregate SQL come <code>COUNT(*)</code>, <code>AVG(campo)</code>, <code>MAX(campo)</code> si usano spesso insieme a <code>GROUP BY</code> per raggruppare i risultati per categoria. <code>HAVING</code> funziona come WHERE ma agisce sui gruppi già formati — serve quando la condizione usa una funzione aggregata (es. <code>HAVING COUNT(voto) > 0</code>). <code>ALTER TABLE</code> permette di aggiungere colonne a una tabella esistente senza ricrearla da zero.",
-    "description": "Terza e ultima parte di <strong>BiblioTrack</strong>. Si aggiunge la possibilità di assegnare un voto e note ai libri letti, e si crea una pagina <code>statistiche.php</code> con dati aggregati sul catalogo.",
-    "tasks": [
-      "Esegui <code>ALTER TABLE libri ADD COLUMN voto TINYINT NULL, ADD COLUMN note TEXT NULL</code> per aggiungere i nuovi campi senza perdere i dati esistenti",
-      "Nella tabella di <code>index.php</code>, aggiungi una colonna <strong>Voto</strong> che mostri il voto se presente, altrimenti '—'",
-      "Aggiungi un piccolo form inline per ogni riga (o una pagina separata <code>vota.php</code>) con un input numerico 1-10 e una textarea per le note → UPDATE con <code>WHERE id = X</code>",
-      "Crea <code>statistiche.php</code> con tre query separate: <br>① <code>SELECT stato, COUNT(*) AS totale FROM libri GROUP BY stato</code> <br>② <code>SELECT autore, AVG(voto) AS media FROM libri GROUP BY autore HAVING COUNT(voto) > 0</code> <br>③ <code>SELECT * FROM libri WHERE voto = (SELECT MAX(voto) FROM libri) LIMIT 1</code>",
-      "Mostra i risultati delle tre query in tre sezioni distinte con intestazioni chiare. Usa <code>number_format()</code> per la media voti",
-      "Aggiungi un link di navigazione tra <code>index.php</code> e <code>statistiche.php</code>",
-      "<strong>Bonus (+40pt):</strong> nella pagina statistiche aggiungi <code>SELECT stato, COUNT(*) AS totale, AVG(voto) AS media_voto FROM libri GROUP BY stato</code> e mostra una tabella riassuntiva completa per stato"
-    ],
-    "code_blocks": [
-      {
-        "filename": "ALTER TABLE",
-        "language": "sql",
-        "code": "ALTER TABLE libri\n    ADD COLUMN voto TINYINT NULL,\n    ADD COLUMN note TEXT NULL;"
-      },
-      {
-        "filename": "vota.php — struttura suggerita",
-        "language": "php",
-        "code": "<?php\nrequire 'db.php';\n\n$id   = (int)$_GET['id'];\n$voto = (int)$_POST['voto'];\n$note = mysqli_real_escape_string($conn, $_POST['note']);\n\n$sql = \"UPDATE libri SET voto = $voto, note = '$note' WHERE id = $id\";\nmysqli_query($conn, $sql);\n\nheader('Location: index.php');\nexit;\n?>"
-      },
-      {
-        "filename": "statistiche.php — query aggregate",
-        "language": "php",
-        "code": "// Libri per stato\n$per_stato = mysqli_query($conn,\n    'SELECT stato, COUNT(*) AS totale\n     FROM libri\n     GROUP BY stato'\n);\n\n// Media voti per autore (solo autori con almeno un voto)\n$per_autore = mysqli_query($conn,\n    'SELECT autore, AVG(voto) AS media\n     FROM libri\n     GROUP BY autore\n     HAVING COUNT(voto) > 0'\n);\n\n// Libro con voto più alto\n$top = mysqli_query($conn,\n    'SELECT * FROM libri\n     WHERE voto = (SELECT MAX(voto) FROM libri)\n     LIMIT 1'\n);\n$top_libro = mysqli_fetch_assoc($top);"
-      }
-    ],
-    "links": [
-      {
-        "label": "SQL: UPDATE",
-        "url": "https://www.w3schools.com/sql/sql_update.asp"
-      },
-      {
-        "label": "SQL: GROUP BY e funzioni aggregate",
-        "url": "https://www.w3schools.com/sql/sql_groupby.asp"
-      },
-      {
-        "label": "SQL: ALTER TABLE",
-        "url": "https://www.w3schools.com/sql/sql_alter.asp"
-      },
-      {
-        "label": "SQL: HAVING",
-        "url": "https://www.w3schools.com/sql/sql_having.asp"
-      }
-    ],
-    "solution_code": "<!-- ===== vota.php ===== -->\n<?php\nrequire 'db.php';\n\n$id   = (int)$_GET['id'];\n$voto = (int)$_POST['voto'];\n$note = mysqli_real_escape_string($conn, $_POST['note']);\n\nif ($voto < 1 || $voto > 10) {\n    die('Voto non valido (1-10).');\n}\n\n$sql = \"UPDATE libri SET voto = $voto, note = '$note' WHERE id = $id\";\nmysqli_query($conn, $sql);\n\nheader('Location: index.php?messaggio=Voto+salvato');\nexit;\n?>\n\n\n<!-- ===== index.php (aggiornato con colonna voto e form inline) ===== -->\n<?php\nrequire 'db.php';\n\n$messaggio = $_GET['messaggio'] ?? '';\n\n// --- ELIMINA ---\nif (isset($_GET['elimina'])) {\n    $id  = (int)$_GET['id'];\n    mysqli_query($conn, \"DELETE FROM libri WHERE id = $id\");\n    if (mysqli_affected_rows($conn) > 0) {\n        $messaggio = 'Libro eliminato.';\n    }\n}\n\n// --- INSERIMENTO ---\nif ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['titolo'])) {\n    $titolo = mysqli_real_escape_string($conn, $_POST['titolo']);\n    $autore = mysqli_real_escape_string($conn, $_POST['autore']);\n    $anno   = (int)$_POST['anno'];\n    $stato  = mysqli_real_escape_string($conn, $_POST['stato']);\n\n    $sql = \"INSERT INTO libri (titolo, autore, anno, stato)\n            VALUES ('$titolo', '$autore', $anno, '$stato')\";\n    if (mysqli_query($conn, $sql)) {\n        $messaggio = 'Libro aggiunto!';\n    }\n}\n\n// --- FILTRO ---\n$sql        = 'SELECT * FROM libri';\n$condizioni = [];\nif (!empty($_GET['stato'])) {\n    $sf           = mysqli_real_escape_string($conn, $_GET['stato']);\n    $condizioni[] = \"stato = '$sf'\";\n}\nif (!empty($_GET['autore'])) {\n    $af           = mysqli_real_escape_string($conn, $_GET['autore']);\n    $condizioni[] = \"autore LIKE '%$af%'\";\n}\nif (count($condizioni) > 0) {\n    $sql .= ' WHERE ' . implode(' AND ', $condizioni);\n}\n$sql      .= ' ORDER BY titolo';\n$risultato = mysqli_query($conn, $sql);\n$trovati   = mysqli_num_rows($risultato);\n?>\n<!DOCTYPE html>\n<html lang=\"it\">\n<head><meta charset=\"UTF-8\"><title>BiblioTrack</title></head>\n<body>\n\n<h1>📚 BiblioTrack</h1>\n<a href=\"statistiche.php\">📊 Vai alle statistiche</a>\n\n<?php if ($messaggio !== ''): ?>\n    <p><strong><?= htmlspecialchars($messaggio) ?></strong></p>\n<?php endif; ?>\n\n<h2>Aggiungi un libro</h2>\n<form method=\"POST\" action=\"\">\n    <label>Titolo: <input type=\"text\" name=\"titolo\" required></label><br><br>\n    <label>Autore: <input type=\"text\" name=\"autore\" required></label><br><br>\n    <label>Anno:   <input type=\"number\" name=\"anno\"></label><br><br>\n    <label>Stato:\n        <select name=\"stato\">\n            <option value=\"da leggere\">Da leggere</option>\n            <option value=\"in lettura\">In lettura</option>\n            <option value=\"letto\">Letto</option>\n        </select>\n    </label><br><br>\n    <button type=\"submit\">Aggiungi</button>\n</form>\n\n<h2>Catalogo (<?= $trovati ?> libri)</h2>\n<form method=\"GET\" action=\"\">\n    Stato: <select name=\"stato\">\n        <option value=\"\">Tutti</option>\n        <option value=\"da leggere\">Da leggere</option>\n        <option value=\"in lettura\">In lettura</option>\n        <option value=\"letto\">Letto</option>\n    </select>\n    Autore: <input type=\"text\" name=\"autore\" value=\"<?= htmlspecialchars($_GET['autore'] ?? '') ?>\">\n    <button type=\"submit\">Filtra</button>\n</form>\n\n<table border=\"1\">\n    <tr>\n        <th>Titolo</th><th>Autore</th><th>Anno</th><th>Stato</th><th>Voto</th><th>Azioni</th>\n    </tr>\n    <?php while ($riga = mysqli_fetch_assoc($risultato)): ?>\n    <tr>\n        <td><?= htmlspecialchars($riga['titolo']) ?></td>\n        <td><?= htmlspecialchars($riga['autore']) ?></td>\n        <td><?= $riga['anno'] ?></td>\n        <td><?= $riga['stato'] ?></td>\n        <td><?= $riga['voto'] !== null ? $riga['voto'] . '/10' : '—' ?></td>\n        <td>\n            <form method=\"POST\" action=\"vota.php?id=<?= $riga['id'] ?>\" style=\"display:inline\">\n                <input type=\"number\" name=\"voto\" min=\"1\" max=\"10\" value=\"<?= $riga['voto'] ?>\" style=\"width:45px\">\n                <input type=\"text\" name=\"note\" placeholder=\"Note...\" value=\"<?= htmlspecialchars($riga['note'] ?? '') ?>\">\n                <button type=\"submit\">Salva</button>\n            </form>\n            &nbsp;\n            <a href=\"?elimina=1&id=<?= $riga['id'] ?>\" onclick=\"return confirm('Eliminare?')\">Elimina</a>\n        </td>\n    </tr>\n    <?php endwhile; ?>\n</table>\n\n</body>\n</html>\n\n\n<!-- ===== statistiche.php ===== -->\n<?php\nrequire 'db.php';\n\n$per_stato = mysqli_query($conn,\n    'SELECT stato, COUNT(*) AS totale FROM libri GROUP BY stato'\n);\n\n$per_autore = mysqli_query($conn,\n    'SELECT autore, AVG(voto) AS media FROM libri GROUP BY autore HAVING COUNT(voto) > 0 ORDER BY media DESC'\n);\n\n$top_risultato = mysqli_query($conn,\n    'SELECT * FROM libri WHERE voto = (SELECT MAX(voto) FROM libri) LIMIT 1'\n);\n$top = mysqli_fetch_assoc($top_risultato);\n\n// Bonus: riepilogo per stato con media voto\n$riepilogo = mysqli_query($conn,\n    'SELECT stato, COUNT(*) AS totale, AVG(voto) AS media_voto FROM libri GROUP BY stato'\n);\n?>\n<!DOCTYPE html>\n<html lang=\"it\">\n<head><meta charset=\"UTF-8\"><title>BiblioTrack — Statistiche</title></head>\n<body>\n\n<h1>📊 Statistiche BiblioTrack</h1>\n<a href=\"index.php\">← Torna al catalogo</a>\n\n<h2>Libri per stato</h2>\n<table border=\"1\">\n    <tr><th>Stato</th><th>Totale</th></tr>\n    <?php while ($riga = mysqli_fetch_assoc($per_stato)): ?>\n    <tr>\n        <td><?= $riga['stato'] ?></td>\n        <td><?= $riga['totale'] ?></td>\n    </tr>\n    <?php endwhile; ?>\n</table>\n\n<h2>Media voti per autore</h2>\n<table border=\"1\">\n    <tr><th>Autore</th><th>Media voto</th></tr>\n    <?php while ($riga = mysqli_fetch_assoc($per_autore)): ?>\n    <tr>\n        <td><?= htmlspecialchars($riga['autore']) ?></td>\n        <td><?= number_format($riga['media'], 1) ?>/10</td>\n    </tr>\n    <?php endwhile; ?>\n</table>\n\n<h2>🏆 Libro con voto più alto</h2>\n<?php if ($top): ?>\n    <p><strong><?= htmlspecialchars($top['titolo']) ?></strong> di <?= htmlspecialchars($top['autore']) ?> — Voto: <?= $top['voto'] ?>/10</p>\n    <?php if ($top['note']): ?>\n        <p>Note: <?= htmlspecialchars($top['note']) ?></p>\n    <?php endif; ?>\n<?php else: ?>\n    <p>Nessun libro votato ancora.</p>\n<?php endif; ?>\n\n<h2>Riepilogo completo per stato</h2>\n<table border=\"1\">\n    <tr><th>Stato</th><th>Totale libri</th><th>Media voto</th></tr>\n    <?php while ($riga = mysqli_fetch_assoc($riepilogo)): ?>\n    <tr>\n        <td><?= $riga['stato'] ?></td>\n        <td><?= $riga['totale'] ?></td>\n        <td><?= $riga['media_voto'] !== null ? number_format($riga['media_voto'], 1) : '—' ?></td>\n    </tr>\n    <?php endwhile; ?>\n</table>\n\n</body>\n</html>",
-    "solution_note": "UPDATE usa lo stesso pattern di protezione della INSERT: (int) per gli id numerici, mysqli_real_escape_string() per le stringhe. Il redirect con header('Location: ...') dopo la UPDATE segue il pattern PRG (Post/Redirect/Get): evita che ricaricare la pagina risottometta il form. HAVING si usa al posto di WHERE quando la condizione riguarda una funzione aggregata — WHERE viene eseguito prima del raggruppamento, HAVING dopo. La subquery nella terza statistica (WHERE voto = (SELECT MAX(voto)...)) è il modo più diretto per trovare il massimo senza usare ORDER BY + LIMIT su tutta la tabella.",
-    "unlocked": false,
-    "timer_end": null,
-    "solution_visible": false,
-    "classe": "classe5",
-    "linguaggio": [
-      "PHP",
-      "SQL"
-    ]
-  }
+    {
+        "id": "ex_biblio_01",
+        "title": "BiblioTrack #1 — Il Catalogo",
+        "points": 100,
+        "duration": 1200,
+        "difficulty": "easy",
+        "theory": "Per connettersi a MySQL con PHP si usa <code>mysqli_connect($host, $user, $pass, $db)<\/code>. Se la connessione fallisce, <code>mysqli_connect_error()<\/code> restituisce il messaggio di errore. Per eseguire una query si usa <code>mysqli_query($conn, $sql)<\/code> — restituisce <code>false<\/code> in caso di errore. Per leggere i risultati riga per riga si usa <code>mysqli_fetch_assoc()<\/code> dentro un ciclo <code>while<\/code>: ogni chiamata restituisce la riga successiva come array associativo, e <code>false<\/code> quando finisce.",
+        "description": "Prima parte di <strong>BiblioTrack<\/strong>, un sistema per gestire i libri letti e da leggere. In questo livello crei la base: il database, il file di connessione, il form per aggiungere libri e la tabella che li mostra tutti.",
+        "tasks": [
+            "Crea il database <code>bibliotrack<\/code> e la tabella <code>libri<\/code> con i campi: <code>id<\/code> INT AUTO_INCREMENT PRIMARY KEY, <code>titolo<\/code> VARCHAR(200), <code>autore<\/code> VARCHAR(100), <code>anno<\/code> INT, <code>stato<\/code> ENUM('da leggere','in lettura','letto')",
+            "Crea <code>db.php<\/code> con la connessione mysqli e includilo nelle altre pagine con <code>require 'db.php'<\/code>",
+            "Crea <code>index.php<\/code> con un form (POST su se stesso) con i campi: titolo, autore, anno (number), stato (select con le 3 opzioni)",
+            "Se il form è stato inviato (<code>$_SERVER['REQUEST_METHOD'] === 'POST'<\/code>), esegui la INSERT e mostra un messaggio di conferma o errore",
+            "Sotto il form, mostra tutti i libri in una tabella HTML con SELECT * ORDER BY titolo — usa un ciclo <code>while<\/code> con <code>mysqli_fetch_assoc()<\/code>",
+            "<strong>Bonus (+20pt):<\/strong> usa <code>mysqli_num_rows()<\/code> per mostrare quanti libri ci sono in totale sopra la tabella"
+        ],
+        "code_blocks": [
+            {
+                "filename": "struttura tabella SQL",
+                "language": "sql",
+                "code": "CREATE DATABASE bibliotrack;\nUSE bibliotrack;\n\nCREATE TABLE libri (\n    id     INT AUTO_INCREMENT PRIMARY KEY,\n    titolo VARCHAR(200) NOT NULL,\n    autore VARCHAR(100) NOT NULL,\n    anno   INT,\n    stato  ENUM('da leggere', 'in lettura', 'letto') DEFAULT 'da leggere'\n);"
+            },
+            {
+                "filename": "db.php — struttura suggerita",
+                "language": "php",
+                "code": "<?php\n$conn = mysqli_connect('localhost', 'root', '', 'bibliotrack');\n\nif (!$conn) {\n    die('Connessione fallita: ' . mysqli_connect_error());\n}\n?>"
+            }
+        ],
+        "links": [
+            {
+                "label": "PHP: mysqli_connect()",
+                "url": "https:\/\/www.php.net\/manual\/it\/function.mysqli-connect.php"
+            },
+            {
+                "label": "PHP: mysqli_query()",
+                "url": "https:\/\/www.php.net\/manual\/it\/function.mysqli-query.php"
+            },
+            {
+                "label": "PHP: mysqli_fetch_assoc()",
+                "url": "https:\/\/www.php.net\/manual\/it\/function.mysqli-fetch-assoc.php"
+            }
+        ],
+        "solution_code": "<!-- ===== db.php ===== -->\n<?php\n$conn = mysqli_connect('localhost', 'root', '', 'bibliotrack');\n\nif (!$conn) {\n    die('Connessione fallita: ' . mysqli_connect_error());\n}\n?>\n\n\n<!-- ===== index.php ===== -->\n<?php\nrequire 'db.php';\n\n$messaggio = '';\n\nif ($_SERVER['REQUEST_METHOD'] === 'POST') {\n    $titolo = mysqli_real_escape_string($conn, $_POST['titolo']);\n    $autore = mysqli_real_escape_string($conn, $_POST['autore']);\n    $anno   = (int)$_POST['anno'];\n    $stato  = mysqli_real_escape_string($conn, $_POST['stato']);\n\n    $sql = \"INSERT INTO libri (titolo, autore, anno, stato)\n            VALUES ('$titolo', '$autore', $anno, '$stato')\";\n\n    if (mysqli_query($conn, $sql)) {\n        $messaggio = 'Libro aggiunto con successo!';\n    } else {\n        $messaggio = 'Errore: ' . mysqli_error($conn);\n    }\n}\n\n$risultato = mysqli_query($conn, 'SELECT * FROM libri ORDER BY titolo');\n$totale    = mysqli_num_rows($risultato);\n?>\n<!DOCTYPE html>\n<html lang=\"it\">\n<head>\n    <meta charset=\"UTF-8\">\n    <title>BiblioTrack<\/title>\n<\/head>\n<body>\n\n<h1>📚 BiblioTrack<\/h1>\n\n<?php if ($messaggio !== ''): ?>\n    <p><strong><?= $messaggio ?><\/strong><\/p>\n<?php endif; ?>\n\n<h2>Aggiungi un libro<\/h2>\n<form method=\"POST\" action=\"\">\n    <label>Titolo: <input type=\"text\" name=\"titolo\" required><\/label><br><br>\n    <label>Autore: <input type=\"text\" name=\"autore\" required><\/label><br><br>\n    <label>Anno:   <input type=\"number\" name=\"anno\" min=\"1000\" max=\"2099\"><\/label><br><br>\n    <label>Stato:\n        <select name=\"stato\">\n            <option value=\"da leggere\">Da leggere<\/option>\n            <option value=\"in lettura\">In lettura<\/option>\n            <option value=\"letto\">Letto<\/option>\n        <\/select>\n    <\/label><br><br>\n    <button type=\"submit\">Aggiungi<\/button>\n<\/form>\n\n<h2>Catalogo (<?= $totale ?> libri)<\/h2>\n<table border=\"1\">\n    <tr>\n        <th>Titolo<\/th>\n        <th>Autore<\/th>\n        <th>Anno<\/th>\n        <th>Stato<\/th>\n    <\/tr>\n    <?php while ($riga = mysqli_fetch_assoc($risultato)): ?>\n    <tr>\n        <td><?= htmlspecialchars($riga['titolo']) ?><\/td>\n        <td><?= htmlspecialchars($riga['autore']) ?><\/td>\n        <td><?= $riga['anno'] ?><\/td>\n        <td><?= $riga['stato'] ?><\/td>\n    <\/tr>\n    <?php endwhile; ?>\n<\/table>\n\n<\/body>\n<\/html>",
+        "solution_note": "db.php viene incluso con require in ogni pagina — se la connessione fallisce die() blocca tutto e mostra l'errore. mysqli_real_escape_string() sfugge i caratteri pericolosi nelle stringhe prima di inserirle nella query. Per i numeri interi invece basta il cast (int) — non si possono iniettare caratteri in un intero. Il ciclo while con mysqli_fetch_assoc() è il pattern standard: legge una riga alla volta finché non finiscono.",
+        "unlocked": true,
+        "timer_end": null,
+        "solution_visible": false,
+        "classe": "classe5",
+        "linguaggio": [
+            "PHP",
+            "SQL"
+        ]
+    },
+    {
+        "id": "ex_biblio_02",
+        "title": "BiblioTrack #2 — Elimina e Filtra",
+        "points": 150,
+        "duration": 1800,
+        "difficulty": "medium",
+        "theory": "Per eliminare un record si usa <code>DELETE FROM tabella WHERE id = X<\/code>. L'id arriva tipicamente dall'URL come parametro GET (es. <code>?id=3<\/code>) — prima di usarlo in una query va sempre convertito con <code>(int)<\/code> per evitare SQL injection. Dopo una DELETE, <code>mysqli_affected_rows($conn)<\/code> restituisce quante righe sono state eliminate: se è 0 significa che l'id non esisteva. Per filtrare i risultati si costruisce la query in modo dinamico: si parte da una stringa base e si aggiungono condizioni <code>WHERE<\/code> solo se i filtri sono stati inviati.",
+        "description": "Seconda parte di <strong>BiblioTrack<\/strong>. Partendo dal codice del livello 1, aggiungi la possibilità di eliminare i libri dalla tabella e di filtrare il catalogo per stato o autore.",
+        "tasks": [
+            "Nella tabella HTML di <code>index.php<\/code>, aggiungi una colonna <strong>Azioni<\/strong> con un link <code>&lt;a href=\"?elimina=1&amp;id=X\"&gt;Elimina&lt;\/a&gt;<\/code> per ogni riga",
+            "All'inizio di <code>index.php<\/code>, controlla con <code>isset($_GET['elimina'])<\/code>: se presente, esegui <code>DELETE FROM libri WHERE id = (int)$_GET['id']<\/code>",
+            "Usa <code>mysqli_affected_rows($conn)<\/code> per mostrare 'Libro eliminato' oppure 'ID non trovato'",
+            "Aggiungi sopra la tabella un form GET con: una select <strong>stato<\/strong> (vuota = tutti) e un input testo <strong>autore<\/strong>",
+            "Costruisci la query SELECT in modo dinamico: se i filtri sono presenti aggiunge le condizioni WHERE, altrimenti seleziona tutto. Usa <code>mysqli_real_escape_string()<\/code> sul campo autore e <code>LIKE '%...%'<\/code> per la ricerca parziale",
+            "Mostra quanti libri ha trovato il filtro con <code>mysqli_num_rows()<\/code>",
+            "<strong>Bonus (+25pt):<\/strong> aggiungi una select per ordinare per titolo o per anno (ASC\/DESC) passando il valore con GET e costruendo la clausola ORDER BY dinamicamente"
+        ],
+        "code_blocks": [
+            {
+                "filename": "pattern DELETE con GET",
+                "language": "php",
+                "code": "if (isset($_GET['elimina'])) {\n    $id  = (int)$_GET['id'];   \/\/ cast — protezione da injection\n    $sql = \"DELETE FROM libri WHERE id = $id\";\n    mysqli_query($conn, $sql);\n\n    if (mysqli_affected_rows($conn) > 0) {\n        $messaggio = 'Libro eliminato.';\n    } else {\n        $messaggio = 'Libro non trovato.';\n    }\n}"
+            },
+            {
+                "filename": "pattern WHERE dinamico",
+                "language": "php",
+                "code": "\/\/ Si costruisce la query aggiungendo condizioni solo se servono\n$sql        = 'SELECT * FROM libri';\n$condizioni = [];\n\nif (!empty($_GET['stato'])) {\n    $stato        = mysqli_real_escape_string($conn, $_GET['stato']);\n    $condizioni[] = \"stato = '$stato'\";\n}\n\nif (!empty($_GET['autore'])) {\n    $autore       = mysqli_real_escape_string($conn, $_GET['autore']);\n    $condizioni[] = \"autore LIKE '%$autore%'\";\n}\n\nif (count($condizioni) > 0) {\n    $sql .= ' WHERE ' . implode(' AND ', $condizioni);\n}\n\n$sql .= ' ORDER BY titolo';"
+            }
+        ],
+        "links": [
+            {
+                "label": "PHP: mysqli_affected_rows()",
+                "url": "https:\/\/www.php.net\/manual\/it\/function.mysqli-affected-rows.php"
+            },
+            {
+                "label": "SQL: DELETE",
+                "url": "https:\/\/www.w3schools.com\/sql\/sql_delete.asp"
+            },
+            {
+                "label": "SQL: LIKE",
+                "url": "https:\/\/www.w3schools.com\/sql\/sql_like.asp"
+            }
+        ],
+        "solution_code": "<!-- ===== index.php (versione completa livello 2) ===== -->\n<?php\nrequire 'db.php';\n\n$messaggio = '';\n\n\/\/ --- ELIMINA ---\nif (isset($_GET['elimina'])) {\n    $id  = (int)$_GET['id'];\n    $sql = \"DELETE FROM libri WHERE id = $id\";\n    mysqli_query($conn, $sql);\n\n    if (mysqli_affected_rows($conn) > 0) {\n        $messaggio = 'Libro eliminato.';\n    } else {\n        $messaggio = 'ID non trovato.';\n    }\n}\n\n\/\/ --- INSERIMENTO ---\nif ($_SERVER['REQUEST_METHOD'] === 'POST') {\n    $titolo = mysqli_real_escape_string($conn, $_POST['titolo']);\n    $autore = mysqli_real_escape_string($conn, $_POST['autore']);\n    $anno   = (int)$_POST['anno'];\n    $stato  = mysqli_real_escape_string($conn, $_POST['stato']);\n\n    $sql = \"INSERT INTO libri (titolo, autore, anno, stato)\n            VALUES ('$titolo', '$autore', $anno, '$stato')\";\n\n    if (mysqli_query($conn, $sql)) {\n        $messaggio = 'Libro aggiunto!';\n    } else {\n        $messaggio = 'Errore: ' . mysqli_error($conn);\n    }\n}\n\n\/\/ --- FILTRO E RICERCA ---\n$sql        = 'SELECT * FROM libri';\n$condizioni = [];\n\nif (!empty($_GET['stato'])) {\n    $stato_f      = mysqli_real_escape_string($conn, $_GET['stato']);\n    $condizioni[] = \"stato = '$stato_f'\";\n}\n\nif (!empty($_GET['autore'])) {\n    $autore_f     = mysqli_real_escape_string($conn, $_GET['autore']);\n    $condizioni[] = \"autore LIKE '%$autore_f%'\";\n}\n\nif (count($condizioni) > 0) {\n    $sql .= ' WHERE ' . implode(' AND ', $condizioni);\n}\n\n\/\/ Bonus: ordinamento dinamico\n$ordina = $_GET['ordina'] ?? 'titolo';\n$verso  = $_GET['verso']  ?? 'ASC';\n$campi_validi  = ['titolo', 'anno'];\n$versi_validi  = ['ASC', 'DESC'];\nif (!in_array($ordina, $campi_validi)) $ordina = 'titolo';\nif (!in_array($verso,  $versi_validi)) $verso  = 'ASC';\n$sql .= \" ORDER BY $ordina $verso\";\n\n$risultato = mysqli_query($conn, $sql);\n$trovati   = mysqli_num_rows($risultato);\n?>\n<!DOCTYPE html>\n<html lang=\"it\">\n<head>\n    <meta charset=\"UTF-8\">\n    <title>BiblioTrack<\/title>\n<\/head>\n<body>\n\n<h1>📚 BiblioTrack<\/h1>\n\n<?php if ($messaggio !== ''): ?>\n    <p><strong><?= $messaggio ?><\/strong><\/p>\n<?php endif; ?>\n\n<h2>Aggiungi un libro<\/h2>\n<form method=\"POST\" action=\"\">\n    <label>Titolo: <input type=\"text\" name=\"titolo\" required><\/label><br><br>\n    <label>Autore: <input type=\"text\" name=\"autore\" required><\/label><br><br>\n    <label>Anno:   <input type=\"number\" name=\"anno\" min=\"1000\" max=\"2099\"><\/label><br><br>\n    <label>Stato:\n        <select name=\"stato\">\n            <option value=\"da leggere\">Da leggere<\/option>\n            <option value=\"in lettura\">In lettura<\/option>\n            <option value=\"letto\">Letto<\/option>\n        <\/select>\n    <\/label><br><br>\n    <button type=\"submit\">Aggiungi<\/button>\n<\/form>\n\n<h2>Cerca nel catalogo<\/h2>\n<form method=\"GET\" action=\"\">\n    <label>Stato:\n        <select name=\"stato\">\n            <option value=\"\">Tutti<\/option>\n            <option value=\"da leggere\">Da leggere<\/option>\n            <option value=\"in lettura\">In lettura<\/option>\n            <option value=\"letto\">Letto<\/option>\n        <\/select>\n    <\/label>\n    <label>Autore: <input type=\"text\" name=\"autore\" value=\"<?= htmlspecialchars($_GET['autore'] ?? '') ?>\"><\/label>\n    <label>Ordina per:\n        <select name=\"ordina\">\n            <option value=\"titolo\">Titolo<\/option>\n            <option value=\"anno\">Anno<\/option>\n        <\/select>\n    <\/label>\n    <select name=\"verso\">\n        <option value=\"ASC\">Crescente<\/option>\n        <option value=\"DESC\">Decrescente<\/option>\n    <\/select>\n    <button type=\"submit\">Filtra<\/button>\n<\/form>\n\n<h2>Catalogo (<?= $trovati ?> libri)<\/h2>\n<table border=\"1\">\n    <tr>\n        <th>Titolo<\/th>\n        <th>Autore<\/th>\n        <th>Anno<\/th>\n        <th>Stato<\/th>\n        <th>Azioni<\/th>\n    <\/tr>\n    <?php while ($riga = mysqli_fetch_assoc($risultato)): ?>\n    <tr>\n        <td><?= htmlspecialchars($riga['titolo']) ?><\/td>\n        <td><?= htmlspecialchars($riga['autore']) ?><\/td>\n        <td><?= $riga['anno'] ?><\/td>\n        <td><?= $riga['stato'] ?><\/td>\n        <td>\n            <a href=\"?elimina=1&id=<?= $riga['id'] ?>\" onclick=\"return confirm('Eliminare questo libro?')\">\n                Elimina\n            <\/a>\n        <\/td>\n    <\/tr>\n    <?php endwhile; ?>\n<\/table>\n\n<\/body>\n<\/html>",
+        "solution_note": "La DELETE usa (int) per il cast dell'id: un intero non può contenere SQL injection, è la protezione più semplice ed efficace per valori numerici. Il WHERE dinamico si costruisce con un array $condizioni: si aggiunge ogni condizione solo se il campo del filtro non è vuoto, poi si unisce tutto con implode(' AND ', ...). Per il bonus, i valori di ORDER BY non possono usare mysqli_real_escape_string perché non sono stringhe nella query — si usa in_array() per validarli contro una whitelist di valori ammessi.",
+        "unlocked": false,
+        "timer_end": null,
+        "solution_visible": false,
+        "classe": "classe5",
+        "linguaggio": [
+            "PHP",
+            "SQL"
+        ]
+    },
+    {
+        "id": "ex_biblio_03",
+        "title": "BiblioTrack #3 — Voti e Statistiche",
+        "points": 250,
+        "duration": 2400,
+        "difficulty": "hard",
+        "theory": "Per modificare un record esistente si usa <code>UPDATE tabella SET campo = valore WHERE id = X<\/code>. Le funzioni aggregate SQL come <code>COUNT(*)<\/code>, <code>AVG(campo)<\/code>, <code>MAX(campo)<\/code> si usano spesso insieme a <code>GROUP BY<\/code> per raggruppare i risultati per categoria. <code>HAVING<\/code> funziona come WHERE ma agisce sui gruppi già formati — serve quando la condizione usa una funzione aggregata (es. <code>HAVING COUNT(voto) > 0<\/code>). <code>ALTER TABLE<\/code> permette di aggiungere colonne a una tabella esistente senza ricrearla da zero.",
+        "description": "Terza e ultima parte di <strong>BiblioTrack<\/strong>. Si aggiunge la possibilità di assegnare un voto e note ai libri letti, e si crea una pagina <code>statistiche.php<\/code> con dati aggregati sul catalogo.",
+        "tasks": [
+            "Esegui <code>ALTER TABLE libri ADD COLUMN voto TINYINT NULL, ADD COLUMN note TEXT NULL<\/code> per aggiungere i nuovi campi senza perdere i dati esistenti",
+            "Nella tabella di <code>index.php<\/code>, aggiungi una colonna <strong>Voto<\/strong> che mostri il voto se presente, altrimenti '—'",
+            "Aggiungi un piccolo form inline per ogni riga (o una pagina separata <code>vota.php<\/code>) con un input numerico 1-10 e una textarea per le note → UPDATE con <code>WHERE id = X<\/code>",
+            "Crea <code>statistiche.php<\/code> con tre query separate: <br>① <code>SELECT stato, COUNT(*) AS totale FROM libri GROUP BY stato<\/code> <br>② <code>SELECT autore, AVG(voto) AS media FROM libri GROUP BY autore HAVING COUNT(voto) > 0<\/code> <br>③ <code>SELECT * FROM libri WHERE voto = (SELECT MAX(voto) FROM libri) LIMIT 1<\/code>",
+            "Mostra i risultati delle tre query in tre sezioni distinte con intestazioni chiare. Usa <code>number_format()<\/code> per la media voti",
+            "Aggiungi un link di navigazione tra <code>index.php<\/code> e <code>statistiche.php<\/code>",
+            "<strong>Bonus (+40pt):<\/strong> nella pagina statistiche aggiungi <code>SELECT stato, COUNT(*) AS totale, AVG(voto) AS media_voto FROM libri GROUP BY stato<\/code> e mostra una tabella riassuntiva completa per stato"
+        ],
+        "code_blocks": [
+            {
+                "filename": "ALTER TABLE",
+                "language": "sql",
+                "code": "ALTER TABLE libri\n    ADD COLUMN voto TINYINT NULL,\n    ADD COLUMN note TEXT NULL;"
+            },
+            {
+                "filename": "vota.php — struttura suggerita",
+                "language": "php",
+                "code": "<?php\nrequire 'db.php';\n\n$id   = (int)$_GET['id'];\n$voto = (int)$_POST['voto'];\n$note = mysqli_real_escape_string($conn, $_POST['note']);\n\n$sql = \"UPDATE libri SET voto = $voto, note = '$note' WHERE id = $id\";\nmysqli_query($conn, $sql);\n\nheader('Location: index.php');\nexit;\n?>"
+            },
+            {
+                "filename": "statistiche.php — query aggregate",
+                "language": "php",
+                "code": "\/\/ Libri per stato\n$per_stato = mysqli_query($conn,\n    'SELECT stato, COUNT(*) AS totale\n     FROM libri\n     GROUP BY stato'\n);\n\n\/\/ Media voti per autore (solo autori con almeno un voto)\n$per_autore = mysqli_query($conn,\n    'SELECT autore, AVG(voto) AS media\n     FROM libri\n     GROUP BY autore\n     HAVING COUNT(voto) > 0'\n);\n\n\/\/ Libro con voto più alto\n$top = mysqli_query($conn,\n    'SELECT * FROM libri\n     WHERE voto = (SELECT MAX(voto) FROM libri)\n     LIMIT 1'\n);\n$top_libro = mysqli_fetch_assoc($top);"
+            }
+        ],
+        "links": [
+            {
+                "label": "SQL: UPDATE",
+                "url": "https:\/\/www.w3schools.com\/sql\/sql_update.asp"
+            },
+            {
+                "label": "SQL: GROUP BY e funzioni aggregate",
+                "url": "https:\/\/www.w3schools.com\/sql\/sql_groupby.asp"
+            },
+            {
+                "label": "SQL: ALTER TABLE",
+                "url": "https:\/\/www.w3schools.com\/sql\/sql_alter.asp"
+            },
+            {
+                "label": "SQL: HAVING",
+                "url": "https:\/\/www.w3schools.com\/sql\/sql_having.asp"
+            }
+        ],
+        "solution_code": "<!-- ===== vota.php ===== -->\n<?php\nrequire 'db.php';\n\n$id   = (int)$_GET['id'];\n$voto = (int)$_POST['voto'];\n$note = mysqli_real_escape_string($conn, $_POST['note']);\n\nif ($voto < 1 || $voto > 10) {\n    die('Voto non valido (1-10).');\n}\n\n$sql = \"UPDATE libri SET voto = $voto, note = '$note' WHERE id = $id\";\nmysqli_query($conn, $sql);\n\nheader('Location: index.php?messaggio=Voto+salvato');\nexit;\n?>\n\n\n<!-- ===== index.php (aggiornato con colonna voto e form inline) ===== -->\n<?php\nrequire 'db.php';\n\n$messaggio = $_GET['messaggio'] ?? '';\n\n\/\/ --- ELIMINA ---\nif (isset($_GET['elimina'])) {\n    $id  = (int)$_GET['id'];\n    mysqli_query($conn, \"DELETE FROM libri WHERE id = $id\");\n    if (mysqli_affected_rows($conn) > 0) {\n        $messaggio = 'Libro eliminato.';\n    }\n}\n\n\/\/ --- INSERIMENTO ---\nif ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['titolo'])) {\n    $titolo = mysqli_real_escape_string($conn, $_POST['titolo']);\n    $autore = mysqli_real_escape_string($conn, $_POST['autore']);\n    $anno   = (int)$_POST['anno'];\n    $stato  = mysqli_real_escape_string($conn, $_POST['stato']);\n\n    $sql = \"INSERT INTO libri (titolo, autore, anno, stato)\n            VALUES ('$titolo', '$autore', $anno, '$stato')\";\n    if (mysqli_query($conn, $sql)) {\n        $messaggio = 'Libro aggiunto!';\n    }\n}\n\n\/\/ --- FILTRO ---\n$sql        = 'SELECT * FROM libri';\n$condizioni = [];\nif (!empty($_GET['stato'])) {\n    $sf           = mysqli_real_escape_string($conn, $_GET['stato']);\n    $condizioni[] = \"stato = '$sf'\";\n}\nif (!empty($_GET['autore'])) {\n    $af           = mysqli_real_escape_string($conn, $_GET['autore']);\n    $condizioni[] = \"autore LIKE '%$af%'\";\n}\nif (count($condizioni) > 0) {\n    $sql .= ' WHERE ' . implode(' AND ', $condizioni);\n}\n$sql      .= ' ORDER BY titolo';\n$risultato = mysqli_query($conn, $sql);\n$trovati   = mysqli_num_rows($risultato);\n?>\n<!DOCTYPE html>\n<html lang=\"it\">\n<head><meta charset=\"UTF-8\"><title>BiblioTrack<\/title><\/head>\n<body>\n\n<h1>📚 BiblioTrack<\/h1>\n<a href=\"statistiche.php\">📊 Vai alle statistiche<\/a>\n\n<?php if ($messaggio !== ''): ?>\n    <p><strong><?= htmlspecialchars($messaggio) ?><\/strong><\/p>\n<?php endif; ?>\n\n<h2>Aggiungi un libro<\/h2>\n<form method=\"POST\" action=\"\">\n    <label>Titolo: <input type=\"text\" name=\"titolo\" required><\/label><br><br>\n    <label>Autore: <input type=\"text\" name=\"autore\" required><\/label><br><br>\n    <label>Anno:   <input type=\"number\" name=\"anno\"><\/label><br><br>\n    <label>Stato:\n        <select name=\"stato\">\n            <option value=\"da leggere\">Da leggere<\/option>\n            <option value=\"in lettura\">In lettura<\/option>\n            <option value=\"letto\">Letto<\/option>\n        <\/select>\n    <\/label><br><br>\n    <button type=\"submit\">Aggiungi<\/button>\n<\/form>\n\n<h2>Catalogo (<?= $trovati ?> libri)<\/h2>\n<form method=\"GET\" action=\"\">\n    Stato: <select name=\"stato\">\n        <option value=\"\">Tutti<\/option>\n        <option value=\"da leggere\">Da leggere<\/option>\n        <option value=\"in lettura\">In lettura<\/option>\n        <option value=\"letto\">Letto<\/option>\n    <\/select>\n    Autore: <input type=\"text\" name=\"autore\" value=\"<?= htmlspecialchars($_GET['autore'] ?? '') ?>\">\n    <button type=\"submit\">Filtra<\/button>\n<\/form>\n\n<table border=\"1\">\n    <tr>\n        <th>Titolo<\/th><th>Autore<\/th><th>Anno<\/th><th>Stato<\/th><th>Voto<\/th><th>Azioni<\/th>\n    <\/tr>\n    <?php while ($riga = mysqli_fetch_assoc($risultato)): ?>\n    <tr>\n        <td><?= htmlspecialchars($riga['titolo']) ?><\/td>\n        <td><?= htmlspecialchars($riga['autore']) ?><\/td>\n        <td><?= $riga['anno'] ?><\/td>\n        <td><?= $riga['stato'] ?><\/td>\n        <td><?= $riga['voto'] !== null ? $riga['voto'] . '\/10' : '—' ?><\/td>\n        <td>\n            <form method=\"POST\" action=\"vota.php?id=<?= $riga['id'] ?>\" style=\"display:inline\">\n                <input type=\"number\" name=\"voto\" min=\"1\" max=\"10\" value=\"<?= $riga['voto'] ?>\" style=\"width:45px\">\n                <input type=\"text\" name=\"note\" placeholder=\"Note...\" value=\"<?= htmlspecialchars($riga['note'] ?? '') ?>\">\n                <button type=\"submit\">Salva<\/button>\n            <\/form>\n            &nbsp;\n            <a href=\"?elimina=1&id=<?= $riga['id'] ?>\" onclick=\"return confirm('Eliminare?')\">Elimina<\/a>\n        <\/td>\n    <\/tr>\n    <?php endwhile; ?>\n<\/table>\n\n<\/body>\n<\/html>\n\n\n<!-- ===== statistiche.php ===== -->\n<?php\nrequire 'db.php';\n\n$per_stato = mysqli_query($conn,\n    'SELECT stato, COUNT(*) AS totale FROM libri GROUP BY stato'\n);\n\n$per_autore = mysqli_query($conn,\n    'SELECT autore, AVG(voto) AS media FROM libri GROUP BY autore HAVING COUNT(voto) > 0 ORDER BY media DESC'\n);\n\n$top_risultato = mysqli_query($conn,\n    'SELECT * FROM libri WHERE voto = (SELECT MAX(voto) FROM libri) LIMIT 1'\n);\n$top = mysqli_fetch_assoc($top_risultato);\n\n\/\/ Bonus: riepilogo per stato con media voto\n$riepilogo = mysqli_query($conn,\n    'SELECT stato, COUNT(*) AS totale, AVG(voto) AS media_voto FROM libri GROUP BY stato'\n);\n?>\n<!DOCTYPE html>\n<html lang=\"it\">\n<head><meta charset=\"UTF-8\"><title>BiblioTrack — Statistiche<\/title><\/head>\n<body>\n\n<h1>📊 Statistiche BiblioTrack<\/h1>\n<a href=\"index.php\">← Torna al catalogo<\/a>\n\n<h2>Libri per stato<\/h2>\n<table border=\"1\">\n    <tr><th>Stato<\/th><th>Totale<\/th><\/tr>\n    <?php while ($riga = mysqli_fetch_assoc($per_stato)): ?>\n    <tr>\n        <td><?= $riga['stato'] ?><\/td>\n        <td><?= $riga['totale'] ?><\/td>\n    <\/tr>\n    <?php endwhile; ?>\n<\/table>\n\n<h2>Media voti per autore<\/h2>\n<table border=\"1\">\n    <tr><th>Autore<\/th><th>Media voto<\/th><\/tr>\n    <?php while ($riga = mysqli_fetch_assoc($per_autore)): ?>\n    <tr>\n        <td><?= htmlspecialchars($riga['autore']) ?><\/td>\n        <td><?= number_format($riga['media'], 1) ?>\/10<\/td>\n    <\/tr>\n    <?php endwhile; ?>\n<\/table>\n\n<h2>🏆 Libro con voto più alto<\/h2>\n<?php if ($top): ?>\n    <p><strong><?= htmlspecialchars($top['titolo']) ?><\/strong> di <?= htmlspecialchars($top['autore']) ?> — Voto: <?= $top['voto'] ?>\/10<\/p>\n    <?php if ($top['note']): ?>\n        <p>Note: <?= htmlspecialchars($top['note']) ?><\/p>\n    <?php endif; ?>\n<?php else: ?>\n    <p>Nessun libro votato ancora.<\/p>\n<?php endif; ?>\n\n<h2>Riepilogo completo per stato<\/h2>\n<table border=\"1\">\n    <tr><th>Stato<\/th><th>Totale libri<\/th><th>Media voto<\/th><\/tr>\n    <?php while ($riga = mysqli_fetch_assoc($riepilogo)): ?>\n    <tr>\n        <td><?= $riga['stato'] ?><\/td>\n        <td><?= $riga['totale'] ?><\/td>\n        <td><?= $riga['media_voto'] !== null ? number_format($riga['media_voto'], 1) : '—' ?><\/td>\n    <\/tr>\n    <?php endwhile; ?>\n<\/table>\n\n<\/body>\n<\/html>",
+        "solution_note": "UPDATE usa lo stesso pattern di protezione della INSERT: (int) per gli id numerici, mysqli_real_escape_string() per le stringhe. Il redirect con header('Location: ...') dopo la UPDATE segue il pattern PRG (Post\/Redirect\/Get): evita che ricaricare la pagina risottometta il form. HAVING si usa al posto di WHERE quando la condizione riguarda una funzione aggregata — WHERE viene eseguito prima del raggruppamento, HAVING dopo. La subquery nella terza statistica (WHERE voto = (SELECT MAX(voto)...)) è il modo più diretto per trovare il massimo senza usare ORDER BY + LIMIT su tutta la tabella.",
+        "unlocked": false,
+        "timer_end": null,
+        "solution_visible": false,
+        "classe": "classe5",
+        "linguaggio": [
+            "PHP",
+            "SQL"
+        ]
+    }
 ]

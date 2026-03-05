@@ -208,7 +208,37 @@ switch ($action) {
         break;
 
     // ── Dati pubblici (studenti) ──────────────────────────────────────────
+    // Restituisce SOLO gli esercizi sbloccati e SENZA i campi soluzione.
+    // Il teacher usa get_all_teacher (autenticato) per vedere tutto.
     case 'get_all':
+        $all = readAllExercises();
+        $public = [];
+        foreach ($all as $ex) {
+            // Se non sbloccato, manda solo un placeholder (titolo e stato)
+            if (!$ex['unlocked']) {
+                $public[] = [
+                    'id'       => $ex['id'],
+                    'unlocked' => false,
+                ];
+                continue;
+            }
+            // Sbloccato: rimuovi sempre i campi soluzione a meno che solution_visible = true
+            unset($ex['source_file']); // path interno — non serve allo studente
+            if (!$ex['solution_visible']) {
+                $ex['solution_code'] = '';
+                $ex['solution_note'] = '';
+            }
+            $public[] = $ex;
+        }
+        echo json_encode([
+            'state'     => readState(),
+            'exercises' => $public,
+        ]);
+        break;
+
+    // ── Dati completi (solo teacher) ─────────────────────────────────────
+    case 'get_all_teacher':
+        requireAuth();
         echo json_encode([
             'state'     => readState(),
             'exercises' => readAllExercises(),
